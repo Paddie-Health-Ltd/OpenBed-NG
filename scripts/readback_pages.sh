@@ -23,11 +23,11 @@
 # or with every ward NOT_OFFERED. A FLAG never changes the verdict or the exit status; a snapshot that cannot be
 # checked after read-back 6 passed is ERROR, exit 2, and so is one that lists no facility (the helper is
 # scripts/readback_facility_flags.mjs). It does not run when read-back 6 read WRONG, and says so.
-# CLASSIFICATION (Clause 5): the About and How-it-works checks and the robots-file selection
-# are GUARD-AHEAD-OF-SUBJECT until the founder deploys the pages (R-2026-09-30-190 FN-4): the
-# checks run and are non-vacuous (a deployment without the pages reads WRONG), and the
-# deploy that makes them read ok comes after the merge. They expect the state the search
-# setting ships, which is public (FN-A). Every other check here is LIVE.
+# CLASSIFICATION (Clause 5): LIVE, every check. The About and How-it-works checks and the
+# robots-file selection were GUARD-AHEAD-OF-SUBJECT until the founder deployed the pages
+# (R-2026-09-30-190 FN-4); the runbook's hosted records since then read them ok. They expect
+# the state the search setting ships, which is public (FN-A). Reclassified 2026-12-26
+# (R-2026-09-30-221 GT).
 # Exit: 0 PASS; 1 STOP (a check read WRONG); 2 nothing was checked, or a check could
 #       not run.
 #

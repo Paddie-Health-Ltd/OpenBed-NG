@@ -1,10 +1,10 @@
 import { defineConfig } from 'vitest/config';
 
 /**
- * Two projects, split by what they NEED rather than by what they cover.
+ * Three projects, split by what they NEED rather than by what they cover.
  *
  *   db          -- requires Postgres AND PostgREST (`npm run db:start`).
- *   compliance  -- requires nothing but the filesystem.
+ *   compliance  -- requires the filesystem, and an in-process DOM (jsdom).
  *   e2e         -- requires the whole stack INCLUDING GoTrue, and COMMITS.
 
  * `npm run test` runs db and compliance only. e2e is excluded from it

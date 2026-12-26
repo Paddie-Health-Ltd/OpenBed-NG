@@ -20,9 +20,9 @@ import FIXTURE from '../../packages/fixtures/audit-log-columns.json';
  * surface that must not silently gain a column -- `ward_public`,
  * `facility_public`, and this.
  *
- * CLASSIFICATION (Clause 5): GUARD-AHEAD-OF-SUBJECT. It executes and is
- * non-vacuous over the real migrations today, but the audit WRITER it ultimately
- * protects arrives in Bundle 3. Reclassify to LIVE as part of that bundle.
+ * CLASSIFICATION (Clause 5): LIVE. The audit writers it protects exist: the first is
+ * publish_ward_status, in migration 014. Reclassified 2026-12-26 (R-2026-09-30-221 GT);
+ * until then this still read GUARD-AHEAD-OF-SUBJECT, which 014 should have changed.
  *
  * NOT ASSERTED HERE, deliberately: the CONTENTS of old_value / new_value. A
  * column-list guard is structurally blind to a jsonb payload, so

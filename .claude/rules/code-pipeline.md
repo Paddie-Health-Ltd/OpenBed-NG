@@ -1,6 +1,8 @@
 # Code Checking Pipeline — Standing Operating Procedure (OpenBed-NG)
 
-**Version 1.0 — 2026-09-08. Sunset review 2026-12-07 (+90 days).**
+**Version 1.1 — 2026-12-26. Sunset review 2027-03-26 (+90 days).**
+*The review due 2026-12-07 was done on 2026-12-26, nineteen days late (R-2026-09-30-221 GT).
+What it changed is marked "Restated 2026-12-26" where it stands; version 1.0 was 2026-09-08.*
 Silent continuation past a sunset date without a revisit is itself a rule violation.
 
 This is a **slim port** of the pipeline SOP used in the sibling project
@@ -12,9 +14,10 @@ in this repo can discharge would itself violate Clause 4 below, and dead rules
 teach a reader — human or agent — to skim past live ones.
 
 What is kept is what earns its keep in a repository where **most guards ship
-before the code they guard exists**. That is the defining condition of Sprint 1
-here: Bundle 1 is the security boundary and Bundle 7 is the set of gates over
-it, and both land before there is a single feature.
+before the code they guard existed**: Bundle 1 was the security boundary and
+Bundle 7 the set of gates over it, and both landed before there was a single
+feature. *Restated 2026-12-26: this was written in the present tense, of Sprint 1.
+The product is live with a real facility, so a change here can now interrupt one.*
 
 ---
 
@@ -41,10 +44,13 @@ and is not introduced as a negative or hypothetical example. Bare basenames
 so they do not read as repo paths.
 
 **This applies with full force to hand-checks.** Several things this project
-depends on cannot be tested from inside the repository — the Supabase region
-pin, the hosted exposed-schemas list, hosted role attributes. Each is
+depends on are not tested from inside the repository — the Supabase region
+pin, the hosted exposed-schemas list, hosted role attributes. *(Restated
+2026-12-26: this read "cannot be tested", which `.claude/rules/test-conventions.md`
+section 4 had already corrected: the region pin could be, and is declined for a named
+reason.)* Each is
 recorded as a checklist step in `docs/runbook-supabase-project-creation.md` and
-named as unautomatable in the test that comes closest to it. **Shipping a test
+named as not asserted, with the reason, in the test that comes closest to it. **Shipping a test
 that claims to check one of them would be the exact defect this clause exists to
 prevent.**
 
@@ -65,9 +71,13 @@ are real jobs running over a real built bundle — but that bundle is a stub, so
 their true present-tense claim is *"this guard executes and would catch a
 violation, over a corpus that does not yet contain the code it is aimed at."*
 Writing "the service-role grep protects the dashboard" instead would be a claim
-that is present, plausible, and does not reach.
+that is present, plausible, and does not reach. *(Restated 2026-12-26: both guards
+are LIVE now, and the paragraph stands as the worked example.)*
 
-Every guard is therefore classified, in `README` or in its own header, as one of:
+A guard is one of the classes below. **One that is not LIVE says so in its own header,
+under the word CLASSIFICATION; one that says nothing is claiming to be LIVE.** *Restated
+2026-12-26: this read "Every guard is therefore classified, in `README` or in its own
+header". `README` classifies none, and most guards' headers state no class.*
 
 - **LIVE** — the code it guards exists now.
 - **GUARD-AHEAD-OF-SUBJECT** — the guard runs and is non-vacuous, but the code it
@@ -87,7 +97,10 @@ Every guard is therefore classified, in `README` or in its own header, as one of
   body (Clause 4, the weaker form the repository can execute).
 
 Reclassifying a guard from GUARD-AHEAD-OF-SUBJECT to LIVE is part of the bundle
-that brings its subject matter, not a separate tidy-up. Reclassifying one from
+that brings its subject matter, not a separate tidy-up. *(Nothing enforces this, and
+the review of 2026-12-26 found it missed three times: the two audit-column guards, whose
+writer arrived in migration 014, and the page checks in `scripts/readback_pages.sh`. A
+sunset review reads every GUARD-AHEAD-OF-SUBJECT header against the tree.)* Reclassifying one from
 LOCAL-ONLY to LIVE means its subject came back into the repository.
 
 ---
@@ -173,9 +186,9 @@ exists to avoid.
 ## Standard P — Audit method for control-deliverable changes
 
 **Binding:** applies when the deliverable **is** a control — a test, a guard, a
-linter, an attestation tool, or a control over another control. **In Sprint 1
-that is nearly every change**, because Bundle 1 and Bundle 7 are almost entirely
-controls.
+linter, an attestation tool, or a control over another control. *(Restated
+2026-12-26: this added "In Sprint 1 that is nearly every change". Most changes now carry
+a feature too; the standard binds the controls in them.)*
 
 Two passes, once each, **in this order**:
 
@@ -217,7 +230,10 @@ behavioural surface is unchanged and cites the diff proving it.
 ## Pre-Merge Gate
 
 All must pass before merge. In CI these are the jobs in `.github/workflows/ci.yml`;
-run locally, they are the same commands.
+run locally, they are the same commands. **The seven required checks are listed in
+`packages/fixtures/required-checks.json`.** The items below do not restate them: the
+migration lints and the golden path are required too, and `bash scripts/gate.sh` runs
+the local set. *(Restated 2026-12-26: the last two were named nowhere in this section.)*
 
 **1. Build.** `npm run build` and `npm run typecheck` exit 0. No unresolved
 imports.
@@ -227,8 +243,11 @@ skipped tests unless documented in the PR body.
 
 **3. Secrets.** `bash scripts/lint_no_secrets.sh` reports **zero** findings.
 There is no acceptable threshold — a committed secret is a compromised secret,
-and the `anon` key published in the browser bundle makes the `service_role` key
-the one credential in this system that cannot be rotated quietly.
+and the key published in the browser bundle makes the secret key the one credential
+in this system that cannot be rotated quietly. *(Restated 2026-12-26: this named the
+legacy `anon` and `service_role` keys, which were disabled in September. Today they are
+the `sb_publishable_` and `sb_secret_` keys. The secret key acts as the `service_role`
+database role, so the rules below that name that role are unchanged.)*
 
 > Note the division of labour, and do not misstate it: **GitHub secret scanning
 > with push protection is the prevention control** and is a repository setting
@@ -339,8 +358,12 @@ PR opened without it is incomplete.**
       patient data in code, tests, fixtures, seed data, logs or error messages.
 - [ ] Every input validated server-side, not only in the client.
 - [ ] Every query parameterised — no string interpolation into SQL.
-- [ ] Every new RPC enforces membership server-side from `auth.uid()`, never
-      from a caller-supplied `facility_id` argument.
+- [ ] Every new RPC takes its authority server-side from `auth.uid()`, never
+      from a caller-supplied `facility_id` argument: a ward RPC checks
+      membership, an operator RPC calls `app.assert_operator`. An RPC with
+      no user behind it is executable by `service_role` alone. *(Restated 2026-12-26:
+      this said "enforces membership", which the operator RPCs of migration 020 and the
+      health probe of 027 rightly do not.)*
 
 **AI-specific — the block standard pipelines miss**
 
@@ -395,8 +418,10 @@ PR opened without it is incomplete.**
 
 - [ ] Every external call has a timeout (≤12s), bounded retries with backoff and
       jitter, and cannot roll back a database write when it fails.
-- [ ] Multi-step database operations are one transaction. Status, event, audit
-      and outbox rows commit or roll back together.
+- [ ] Multi-step database operations are one transaction. Status, event and audit
+      rows commit or roll back together. *(Restated 2026-12-26: this listed the outbox
+      too. Nothing writes it in v1; the deferred-items register carries that. A change
+      that starts to puts its row in the same transaction.)*
 - [ ] Mutations carry a client-generated idempotency key.
 - [ ] **No last-write-wins on a bed count.** Optimistic concurrency on `version`,
       and a 409 surfaces the conflict to the user rather than auto-retrying.

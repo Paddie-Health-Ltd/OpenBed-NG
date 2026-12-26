@@ -1909,14 +1909,24 @@ fires and no public row changes (-71 B1). The reading below checks that on hoste
 `/beds.json`, `facility_public`, `ward_public` and `lga_rollup`, before and after.
 `scripts/readback_public_output.sh` reads all four, and its header says how.
 
-**This before/after comparison is valid only while no ward can publish (R-2026-09-24-74
-BB-3)**, which means while no ward account exists: no `app.ward_account` row with
-`role <> 'PLATFORM_ADMIN'` (step 4b's restated check). Once wards publish, a status
-changing between the two readings is a real change, and it reads as STOP. An apply
-after go-live needs a different reading, designed then. Do not reuse this one.
-*Restated 2026-09-25 (R-2026-09-25-115).* Until then the gloss read "which means before
-step 4b's gate clears". The gate cleared on 2026-09-25 while no ward account existed,
-so that gloss stopped tracking the condition it stood for.
+**The comparison holds while wards publish, since 2026-12-26 (R-2026-09-30-221 GT, D).**
+The before-reading records the newest ward report. In the after-reading, a ward that has
+reported since is **named on a `MOVED` line and left out**. Every other ward, and every
+facility row, must read exactly as it did. A ward that changed with no report of its own
+is a STOP. If any ward moved, the area totals are printed on a `REPORT` line and not
+compared, because they add wards up.
+
+- **Make no change in the admin app from ten minutes before the before-reading until the
+  after-reading has passed.** An operator's edit is not a ward report, so it reads as STOP.
+- **`WAIT:` is not a verdict.** A ward reported moments ago, or the page is still serving
+  a snapshot from before the apply. Wait as long as the line says and run the same command
+  again. No baseline was taken and nothing was compared.
+
+*Restated 2026-12-26.* Until then this said the comparison "is valid only while no ward can
+publish (R-2026-09-24-74 BB-3)", which means while no ward account existed, and that an
+apply after go-live needed a different reading, designed then. This is that reading. **It
+has not yet been used on hosted: 032's apply is its first use.** The hosted records below
+that quote the old condition are records of runs made with the old reading, and stand.
 
 **Six fences, in this order. A stop condition never shares a fence with the step it
 gates.** Each fence waits silently at its `read -rs` line for the connection string,
@@ -1938,10 +1948,13 @@ bash scripts/run_migrations.sh --dry-run
 unset DATABASE_URL
 ```
 
-**2. The before-reading.** It prints four lines and then a line beginning
-`FINGERPRINT`. **Keep that line.** It ends `RECORDED:` and exits 0, without a verdict,
-because a verdict needs something to compare with. **A `STOP:` or `ERROR:` here
-means do not apply.**
+**2. The before-reading.** It prints five lines and then a line beginning
+`FINGERPRINT`. **Keep that line.** It is long, about 27 characters for each public ward,
+and it carries its own checksum, so a paste that lost part of it is refused. The reading
+ends `RECORDED:` and exits 0, without a verdict, because a verdict needs something to
+compare with. **A `STOP:` or `ERROR:` here means do not apply. `WAIT:` means run it
+again as it says, and do not apply until it reads `RECORDED:`.** *(Restated 2026-12-26:
+until then it printed four lines and the fingerprint held no wards.)*
 
 ```bash
 export PATH="/opt/homebrew/opt/libpq/bin:$PATH"; read -rs DATABASE_URL && export DATABASE_URL
@@ -1985,11 +1998,15 @@ bash scripts/readback_public_output.sh https://openbed.ng 'PASTE-THE-FINGERPRINT
 unset DATABASE_URL
 ```
 
-- **PASS:** the last line begins `PASS:`, and every part reads `ok`.
+- **PASS:** the last line begins `PASS:`, and every part reads `ok`, except a ward named
+  `MOVED` and area totals on a `REPORT` line. **Record the `MOVED` lines with the run.**
+- **PASS (NO WARD COMPARED)** means every public ward reported between the two readings.
+  The facility rows were compared and held. Nothing is shown about the ward rows, and the
+  record of the run says so.
 - **PASS (VACUOUS FOR B1)** is what an empty project reads: nothing public before or
   after. On 2026-09-23, read-back 6 of the dashboard deploy read a body beginning
   `{"v":9371,"wards":[],"facilities":[]` (the -70 step (a) note), so this is the
-  expected answer today. It shows that the apply
+  expected answer at 020's apply. It shows that the apply
   created no public row. It cannot show that it changed none, because there was
   nothing to change. That half is `tests/db/migration_020_round_trip.test.ts`.
 - **STOP:** a part reads `WRONG`. Run nothing further, and paste the whole output
