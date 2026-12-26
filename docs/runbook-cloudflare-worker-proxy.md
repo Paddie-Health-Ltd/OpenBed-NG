@@ -24,7 +24,7 @@ call now depends on it as well as on Supabase. Nothing here answers that.
 
 ## 1. Deploy through the wrapper
 
-**FIRST, because the lockfile changed on 2026-10-07 (R-2026-10-07 GL): run the refresh below in full, including its `npm ci --include=optional`.** A deploy checkout whose `node_modules` predates that change still holds the old sharp, and a refresh cut down to its `git` half keeps it.
+**FIRST, because the lockfile changed on 2026-10-07 (R-2026-10-07 GL): run the refresh below in full, including its `npm ci --include=optional`.** A deploy checkout whose `node_modules` predates that change still holds the old sharp, and a refresh cut down to its `git` half keeps it. **It changed again with the build-tool update of 2026-12-27 (R-2026-09-30-222 GU), which replaced vite, wrangler and workerd for security advisories**, so the same holds for a checkout older than that, and the first deploy after it is read back in full.
 
 **Deploy from the deploy checkout, never from a working tree (R-2026-09-23-70, after
 #67).** The implementer's working tree is a clone of this repository too, and a

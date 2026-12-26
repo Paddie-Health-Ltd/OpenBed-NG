@@ -67,7 +67,7 @@ coordinates never leave their device. See [`docs/`](docs/) for the long version.
 
 ## Development
 
-Prerequisites: **Node 22.13+** (see `.nvmrc`), **Docker** (the Supabase CLI runs
+Prerequisites: **Node 22.19+** (see `.nvmrc`), **Docker** (the Supabase CLI runs
 Postgres and PostgREST in containers), and **`psql`** (the migration runner uses
 it; on macOS, `brew install libpq` and add it to your `PATH`).
 
