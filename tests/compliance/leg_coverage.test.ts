@@ -368,9 +368,8 @@ describe('leg coverage register', () => {
       'readback_common.sh "the check did not run, so this read-back has no verdict" ⊂ readback_common.sh "to compare against -- the check did not run, so this read-back has no verdict"',
       'readback_function_grants.sh "the reading did not run, so it has no verdict" ⊂ readback_function_grants.sh "comparing the function grants -- the reading did not run, so it has no verdict"',
       'readback_function_grants.sh "the reading did not run, so it has no verdict" ⊂ readback_function_grants.sh "the query read no functions at all -- the reading did not run, so it has no verdict"',
-      'readback_function_grants.sh "the reading did not run, so it has no verdict" ⊂ readback_public_output.sh ", which is not a count and a digest -- the reading did not run, so it has no verdict"',
-      'readback_function_grants.sh "the reading did not run, so it has no verdict" ⊂ readback_public_output.sh "summarising beds.json -- the reading did not run, so it has no verdict"',
-      'readback_public_output.sh "127 means psql is not on PATH (step P). The reading did not run, so it has no verdict" ⊂ readback_function_grants.sh "reading the function grants -- 127 means psql is not on PATH (step P). The reading did not run, so it has no verdict"',
+      'readback_function_grants.sh "the reading did not run, so it has no verdict" ⊂ readback_public_output.sh "checking the fingerprint -- the reading did not run, so it has no verdict"',
+      'readback_function_grants.sh "the reading did not run, so it has no verdict" ⊂ readback_public_output.sh "reading the public output -- the reading did not run, so it has no verdict"',
       'run_migrations.sh "unknown option $1" ⊂ deploy_pages.sh "unknown option $1 -- this wrapper takes [--branch NAME] APP [ROOT]"',
     ]);
   });

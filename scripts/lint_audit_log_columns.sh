@@ -32,10 +32,9 @@
 # read -- so that leg is registered as could-not-run rather than planted
 # (R-2026-09-28-163).
 #
-# CLASSIFICATION (Clause 5): GUARD-AHEAD-OF-SUBJECT. The guard executes and is
-# non-vacuous over the real migrations today, but the audit WRITER it ultimately
-# protects arrives in Bundle 3. Reclassify to LIVE as part of that bundle, not as
-# a later tidy-up.
+# CLASSIFICATION (Clause 5): LIVE. The audit writers this protects exist: the first is
+# publish_ward_status, in migration 014. Reclassified 2026-12-26 (R-2026-09-30-221 GT);
+# until then this still read GUARD-AHEAD-OF-SUBJECT, which 014 should have changed.
 #
 # Usage: bash scripts/lint_audit_log_columns.sh [ROOT]
 #   ROOT defaults to the repository root; the argument exists so

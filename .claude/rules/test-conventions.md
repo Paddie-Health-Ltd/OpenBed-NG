@@ -1,6 +1,8 @@
 # Test Conventions (OpenBed-NG)
 
-**Version 1.0 — 2026-09-08. Sunset review 2026-12-07 (+90 days).**
+**Version 1.1 — 2026-12-26. Sunset review 2027-03-26 (+90 days).**
+*The review due 2026-12-07 was done on 2026-12-26, nineteen days late (R-2026-09-30-221 GT).
+What it changed is marked "Restated 2026-12-26" where it stands; version 1.0 was 2026-09-08.*
 
 This file exists because these conventions were **ported by hand** from a
 different project on a different stack (Python/pytest against a clinical
@@ -16,12 +18,14 @@ compliance suite enforces the parts that can be enforced mechanically.
 
 ## 1. Test projects
 
-Two vitest projects, and the split is about what they need, not what they cover.
+Three vitest projects, and the split is about what they need, not what they cover.
+*(Restated 2026-12-26: this said two, and left out `e2e`.)*
 
 | Project | Needs | Location | Runs in CI as |
 |---|---|---|---|
 | `db` | Postgres **and** PostgREST, via `supabase start` | `tests/db/` | `db-tests` |
 | `compliance` | the filesystem, plus an in-process DOM (`jsdom`) for the renderer legs | `tests/compliance/` | `compliance-tests` |
+| `e2e` | the whole stack, GoTrue included, and it commits rows | `tests/e2e/` | `golden-path` |
 
 **The `compliance` row said "nothing but the filesystem" until 2026-09-20**, and it
 is widened rather than quietly outgrown. `jsdom` runs in-process and needs no
@@ -32,13 +36,13 @@ different facts, and a test over the payload passes while the page lies
 (R-2026-09-20-29 E2).
 
 **Why that control is HERE and not in `e2e`, which is where a browser-ish test
-belongs by shape.** `scripts/run_e2e.sh` runs two NAMED files —
-`tests/e2e/golden-path.test.ts` and `tests/e2e/ratchet.test.ts`. **A new file under
-`tests/e2e/` is never executed**, so the control would have been green because
-nothing ran it: the required check passes, the report says nothing failed, and no
-one looks. `compliance` is run wholesale, so a file placed here runs by existing
-there. If you add an `e2e` file, add it to that script in the same change, or it is
-decoration.
+belongs by shape.** Phase 1 of `scripts/run_e2e.sh` is ALLOWED TO BE RED: only
+`tests/e2e/ratchet.test.ts` gates, and it gates the golden path's own steps. A control
+placed there could fail without failing the check. A red in `compliance` blocks.
+*Restated 2026-12-26. The reason given here until then was that the script "runs two
+NAMED files", so that a new file under `tests/e2e/` "is never executed" and had to be
+added to the script. That stopped being true on 2026-09-20 (R-2026-09-20-30 C2), when
+phase 1 began to discover every file in the directory.*
 
 **One more input, optional, since 2026-10-06 (FU-1):** the founder's records directory,
 named by `OPENBED_RECORDS_DIR` and unset by default. Only the real-record legs of a
@@ -46,7 +50,7 @@ guard use it, and where it is unset they skip by name; section 6 states the exce
 and its limits. Nothing about the property above changes: the project still runs
 anywhere with nothing started.
 
-**Neither job is ever paths-filtered.** GitHub counts a skipped required check as
+**No required job is ever paths-filtered.** GitHub counts a skipped required check as
 passing, so a required check with an `if:` on a paths filter is not a gate on
 the pull requests it skips — it is a gate that reports success on exactly the
 changes it did not examine. `tests/compliance/ci_required_checks_not_paths_filtered.test.ts`
@@ -317,10 +321,13 @@ body**. Not two blocks over the same fixture; one block.
 Two blocks can be edited apart, skipped apart, and can drift while both stay
 green. One block makes running one side without the other structurally
 impossible. `tests/compliance/truth_table_single_source.test.ts` asserts that
-this structure holds and that no second literal copy of the table exists.
+this structure holds, and that no second literal copy of the table exists, **for the
+gate only**.
 
 This applies to `app.gate()` / `packages/gate/src/gate.ts`, and to the
-`lga_rollup` k-floor rule / `packages/gate/src/rollup.ts`.
+`lga_rollup` k-floor rule / `packages/gate/src/rollup.ts`. The second pair fires in one
+block in `tests/db/lga_rollup_kfloor.test.ts`, and nothing asserts that it stays so: it
+is held by review. *(Restated 2026-12-26: this read as if the structure test covered both.)*
 
 **Assert the divergent cases, not only the agreeing ones.** The rollup's
 `sum = 0` cell is the worked example: Postgres *throws* on division by zero

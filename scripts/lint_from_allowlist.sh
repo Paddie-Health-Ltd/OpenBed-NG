@@ -65,8 +65,9 @@
 # instead, which is the guard that matters for it.
 #
 # CLASSIFICATION (Clause 5): GUARD-AHEAD-OF-SUBJECT for the from() half -- no
-# client issues a query until Bundle 4. The ALLOWLIST ITSELF is live from Bundle 1
-# and already tied to the schema.
+# client under apps/ makes a .from( call: they read /beds.json and call RPCs (read on
+# 2026-12-26, R-2026-09-30-221 GT; until then this said "until Bundle 4", which has
+# passed). The ALLOWLIST ITSELF is live from Bundle 1 and already tied to the schema.
 #
 # Usage: bash scripts/lint_from_allowlist.sh [ROOT]
 # Exit: 0 clean, 1 violation, 2 usage, empty corpus, or a check that COULD NOT RUN.

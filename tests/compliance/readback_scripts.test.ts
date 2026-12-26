@@ -45,6 +45,8 @@ import { robotsMetaContent, robotsTxtSource, SEARCH_VISIBILITY, type SearchVisib
 const COMMON_NAME = 'readback_common.sh';
 /** Named, as the shared file is, so the leg register credits this file's admin assertions to it. */
 const ADMIN_NAME = 'readback_admin.sh';
+/** Named, so the leg register credits this file's public-output assertions to the comparison that script runs. */
+const READING_NAME = 'public_output_reading.mjs';
 
 const SCRIPTS = {
   common: join(REPO_ROOT, 'scripts', COMMON_NAME),
@@ -254,7 +256,7 @@ process.exit(rc);
   );
   chmodSync(join(bin, 'curl'), 0o755);
   // A psql stub for scripts/readback_public_output.sh: it answers from the same fixture
-  // file, keyed "PSQL <table>" by the public table the -c query reads, and logs that key.
+  // file, keyed "PSQL <table>" by the FIRST public table the -c query names, and logs that key.
   writeFileSync(
     join(bin, 'psql'),
     `#!/usr/bin/env node
@@ -1375,112 +1377,217 @@ describe('scripts/readback_common.sh — node failing is an ERROR, never a verdi
 });
 
 // ---------------------------------------------------------------------------
-// scripts/readback_public_output.sh -- 020's hosted apply must change no public
-// output (R-2026-09-24-73 BA-2). Before the apply it prints a FINGERPRINT; after,
-// given that fingerprint, it reads PASS or STOP naming each part that moved.
+// scripts/readback_public_output.sh -- a hosted apply must change no public output
+// (R-2026-09-24-73 BA-2), read while wards publish (R-2026-09-30-221 GT, D). Before
+// the apply it prints a FINGERPRINT; after, given that fingerprint, it reads PASS or
+// STOP. A ward with a newer event is named and left out; everything else must be as it
+// was. The query itself runs against a real schema in
+// tests/db/readback_public_output_sql.test.ts; here its answer is a fixture.
 // ---------------------------------------------------------------------------
 
 const ORIGIN = 'https://openbed.ng';
-const EMPTY = '0:d41d8cd98f00';
 const DB_ENV = { DATABASE_URL: 'postgresql://stub@db.invalid:5432/postgres' };
+const EMPTY = '0:d41d8cd98f00';
+/** The stub keys a query by the first public table it names, which is this one's. */
+const DB_KEY = 'PSQL facility_public';
+const BEDS_KEY = `GET ${ORIGIN}/beds.json`;
 
-const bedsBody = (v: number, generatedAt: string, facilities: unknown[] = [], wards: unknown[] = []): string =>
-  JSON.stringify({ v, generated_at: generatedAt, server_now: generatedAt, facilities, wards });
+const T0 = Date.parse('2026-12-26T09:00:00Z');
+const minutes = (n: number): number => T0 + n * 60_000;
+const iso = (ms: number): string => new Date(ms).toISOString();
 
-const FACILITY_ROW = ['f-1', 'Synthetic General', 'Ikeja', 'Lagos', 6.6, 3.3, '+2340000000000', '2026-09-24T01:00:00Z'];
-const WARD_ROW = ['f-1', 'MATERNITY', 'OFFERED', 3, '2026-09-24T01:00:00Z'];
+type City = {
+  now: number; generated: number; event: number; eventAt: number | null; quietAt: number | null; appliedAt: number | null;
+  facilityDigest: string; rollup: string; facilities: unknown[][]; extras: unknown[][];
+  wards: { f: string; c: string; n: string | null; d: string; beds: number; id: number }[];
+  /** Wards that have reported and have no public row: those of a quiet facility. */
+  hidden: { f: string; c: string; id: number }[];
+};
 
-function outputFixtures(opts: { empty?: boolean; body?: string } = {}): Fixtures {
-  const facilities = opts.empty ? [] : [FACILITY_ROW];
-  const wards = opts.empty ? [] : [WARD_ROW];
+/** One listed facility with three wards, and one quiet facility whose ward only the totals count. */
+function city(): City {
   return {
-    [`GET ${ORIGIN}/beds.json`]: { status: 200, headers: { 'content-type': 'application/json' }, body: opts.body ?? bedsBody(9371, '2026-09-24T01:00:00Z', facilities, wards) },
-    'PSQL facility_public': { out: opts.empty ? EMPTY : '1:0a1b2c3d4e5f' },
-    'PSQL ward_public': { out: opts.empty ? EMPTY : '1:1a2b3c4d5e6f' },
-    'PSQL lga_rollup': { out: EMPTY },
+    now: minutes(0), generated: minutes(-1), event: 40, eventAt: minutes(-30), quietAt: minutes(-60), appliedAt: minutes(-9000),
+    facilityDigest: '1:0a1b2c3d4e5f', rollup: '1:aaaabbbbcccc',
+    facilities: [['f-1', 'Synthetic General', 'Ikeja', 'Lagos', 6.6, 3.3, '+2340000000000', iso(minutes(-900))]],
+    extras: [['f-1', '1 Synthetic Road']],
+    wards: [
+      { f: 'f-1', c: 'MATERNITY', n: 'Synthetic General', d: '11111111', beds: 3, id: 40 },
+      { f: 'f-1', c: 'THEATRE', n: 'Synthetic General', d: '22222222', beds: 1, id: 38 },
+      { f: 'f-1', c: 'PAEDIATRIC', n: 'Synthetic General', d: '33333333', beds: 0, id: 12 },
+    ],
+    hidden: [{ f: 'f-quiet', c: 'MATERNITY', id: 7 }],
   };
 }
 
-const FINGERPRINT_LINE = /^FINGERPRINT (beds\.json=\d+\/\d+:[0-9a-f]{12},facility_public=\d+:[0-9a-f]{12},ward_public=\d+:[0-9a-f]{12},lga_rollup=\d+:[0-9a-f]{12})$/m;
+/** The same city after the apply: later, a snapshot since, and `change` made to it. */
+function later(change: (c: City) => void = () => {}): City {
+  const c = city();
+  Object.assign(c, { now: minutes(12), generated: minutes(11), appliedAt: minutes(5) });
+  change(c);
+  return c;
+}
+
+/** A ward reports: its row changes in both places and it appends an event. */
+function report(c: City, category: string, id: number): void {
+  const w = c.wards.find((x) => x.c === category)!;
+  Object.assign(w, { beds: w.beds + 5, d: 'eeeeeeee', id });
+  Object.assign(c, { event: Math.max(c.event, id), eventAt: minutes(6) });
+}
+
+function answers(c: City, over: { status?: number; body?: string; bedsWards?: City['wards'] } = {}): Fixtures {
+  const db = {
+    now: c.now, event: c.event, event_at: c.eventAt, quiet_event_at: c.quietAt, applied_at: c.appliedAt,
+    facility_public: c.facilityDigest, lga_rollup: c.rollup,
+    wards: c.wards.map(({ f, c: category, n, d }) => ({ f, c: category, n, d })),
+    events: [...c.wards.map(({ f, c: category, n, id }) => ({ f, c: category, n, id })), ...c.hidden.map((h) => ({ ...h, n: null }))],
+  };
+  const row = (w: City['wards'][number]): unknown[] => [w.f, w.c, 'OFFERED', w.beds, true, null, 'CONFIRMED', 'WARD', 'ACTIVE', iso(minutes(-w.id))];
+  const body = JSON.stringify({ v: c.generated, generated_at: iso(c.generated), server_now: iso(c.generated), facilities: c.facilities, wards: (over.bedsWards ?? c.wards).map(row), facility_extras: c.extras });
+  return {
+    [BEDS_KEY]: { status: over.status ?? 200, headers: { 'content-type': 'application/json' }, body: over.body ?? body },
+    [DB_KEY]: { out: JSON.stringify(db) },
+  };
+}
+
+const FINGERPRINT_LINE = /^FINGERPRINT (beds\.json=\S+,sum=[0-9a-f]{12})$/m;
+const PASSED = 'PASS: every row compared reads exactly as it did before the apply. A ward left out is named MOVED above.';
 
 /** The before-reading's fingerprint, as the founder would copy it. */
-function before(root: string, fixtures: Fixtures): string {
-  const r = run(root, SCRIPTS.publicOutput, [ORIGIN], fixtures, DB_ENV);
+function before(root: string, c: City = city()): string {
+  const r = run(root, SCRIPTS.publicOutput, [ORIGIN], answers(c), DB_ENV);
   expect(r.status, r.out).toBe(0);
   const m = FINGERPRINT_LINE.exec(r.out);
   expect(m, `no FINGERPRINT line was printed:\n${r.out}`).not.toBeNull();
   return m![1]!;
 }
 
-describe('scripts/readback_public_output.sh', () => {
-  test('real reading is accepted — before the apply it prints the four parts and one FINGERPRINT, and reads nothing else', () => {
+/** The after-reading of `c` against the ordinary before-reading. */
+function readAfter(c: City, over: Parameters<typeof answers>[1] = {}, was: City = city()): Run {
+  let r: Run | undefined;
+  withScratch((root) => { r = run(root, SCRIPTS.publicOutput, [ORIGIN, before(root, was)], answers(c, over), DB_ENV); });
+  return r!;
+}
+
+describe(`scripts/readback_public_output.sh, and ${READING_NAME} which it runs`, () => {
+  test('real reading is accepted — before the apply it reads the database and then beds.json, and prints one FINGERPRINT holding the newest event and every ward', () => {
     withScratch((root) => {
-      const r = run(root, SCRIPTS.publicOutput, [ORIGIN], outputFixtures(), DB_ENV);
+      const r = run(root, SCRIPTS.publicOutput, [ORIGIN], answers(city()), DB_ENV);
       expect(r.status, r.out).toBe(0);
-      expect(r.out).toMatch(FINGERPRINT_LINE);
+      const fp = FINGERPRINT_LINE.exec(r.out)?.[1] ?? '';
+      expect(fp, r.out).toContain(',event=40,');
+      for (const digest of [':11111111:', ':22222222:', ':33333333:']) expect(fp).toContain(digest);
       expect(r.out).toContain('RECORDED: the reading before the apply. Keep the FINGERPRINT line.');
-      expect(r.out).toContain(`  bash scripts/readback_public_output.sh ${ORIGIN} '`);
-      expect(r.out).not.toContain('PASS:');
-      expect(r.calls).toEqual([`GET ${ORIGIN}/beds.json`, 'PSQL facility_public', 'PSQL ward_public', 'PSQL lga_rollup']);
+      expect(r.out).toContain(`  bash scripts/readback_public_output.sh ${ORIGIN} '${fp}'`);
+      expect(r.out).not.toContain('PASS');
+      expect(r.calls, 'the database must be read FIRST, so a report between the two is newer than the recorded event').toEqual([DB_KEY, BEDS_KEY]);
     });
   });
 
-  test('real reading is accepted — after the apply, the same output gives PASS with every part ok', () => {
-    withScratch((root) => {
-      const fp = before(root, outputFixtures());
-      const r = run(root, SCRIPTS.publicOutput, [ORIGIN, fp], outputFixtures(), DB_ENV);
-      expect(r.status, r.out).toBe(0);
-      for (const part of ['beds.json', 'facility_public', 'ward_public', 'lga_rollup']) {
-        expect(r.out, `the part "${part}" was never compared`).toContain(`  ok     ${part}: `);
-      }
-      expect(r.out).toContain('PASS: the public output reads exactly as it did before the apply.');
-      expect(r.out).not.toContain('VACUOUS');
-    });
+  test('real reading is accepted — after an apply that changed nothing, every part is compared and it reads PASS', () => {
+    const r = readAfter(later());
+    expect(r.status, r.out).toBe(0);
+    for (const line of ['  ok     beds.json facilities: ', '  ok     facility_public: ', '  ok     ward_public: 3 row(s) compared', '  ok     beds.json wards: 3 row(s) compared', '  ok     lga_rollup: ']) {
+      expect(r.out, 'a part was never compared').toContain(line);
+    }
+    expect(r.out).toContain(PASSED);
+    expect(r.out).not.toContain('MOVED  ');
+    expect(r.calls, 'beds.json must be read FIRST, so a report it shows is one the database can name').toEqual([BEDS_KEY, DB_KEY]);
+  });
+
+  test('a ward that reported in between is NAMED and left out, the others are compared, and lga_rollup is reported', () => {
+    const r = readAfter(later((c) => { report(c, 'MATERNITY', 41); c.rollup = '1:ddddeeeeffff'; }));
+    expect(r.status, r.out).toBe(0);
+    expect(r.out).toContain('  MOVED  Synthetic General, MATERNITY: it reported after the before-reading (event 41), so it is left out of the comparison');
+    expect(r.out).toContain('  ok     ward_public: 2 row(s) compared, each as it was');
+    expect(r.out).toContain('  ok     beds.json wards: 2 row(s) compared, each as it was');
+    expect(r.out).toContain("  REPORT lga_rollup: read '1:ddddeeeeffff', was '1:aaaabbbbcccc'. Not compared, because a ward moved");
+    expect(r.out).toContain(PASSED);
+  });
+
+  test('a ward of a quiet facility that reported is never named, and lga_rollup is reported', () => {
+    const r = readAfter(later((c) => { c.hidden[0]!.id = 41; c.event = 41; c.quietAt = minutes(6); c.rollup = '1:ddddeeeeffff'; }));
+    expect(r.status, r.out).toBe(0);
+    expect(r.out).toContain('  MOVED  a ward of a facility that is not public: it reported');
+    expect(r.out).not.toContain('f-quiet');
+    expect(r.out).toContain('  REPORT lga_rollup: ');
+    expect(r.out).toContain('  ok     ward_public: 3 row(s) compared');
+  });
+
+  test('plant — every ward reporting in between passes only as NO WARD COMPARED, never as a plain PASS', () => {
+    const r = readAfter(later((c) => { report(c, 'MATERNITY', 41); report(c, 'THEATRE', 42); report(c, 'PAEDIATRIC', 43); }));
+    expect(r.status, r.out).toBe(0);
+    expect(r.out).toContain('PASS (NO WARD COMPARED): ');
+    expect(r.out).not.toContain('PASS: ');
   });
 
   test('plant — an empty hosted project passes only as VACUOUS FOR B1, never as a plain PASS', () => {
+    const empty = (c: City): City => Object.assign(c, { event: 0, eventAt: null, quietAt: null, facilityDigest: EMPTY, rollup: EMPTY, facilities: [], extras: [], wards: [], hidden: [] });
+    const r = readAfter(empty(later()), {}, empty(city()));
+    expect(r.status, r.out).toBe(0);
+    expect(r.out).toContain('PASS (VACUOUS FOR B1): the apply created no public row. With nothing public before it, this cannot show that it changed none.');
+    expect(r.out).not.toContain('PASS: ');
+  });
+
+  test.each<[string, (c: City) => void, string, Parameters<typeof answers>[1]?]>([
+    ['a ward changed in ward_public with no newer event', (c) => { c.wards[1]!.d = 'ffffffff'; }, 'ward_public, Synthetic General, THEATRE'],
+    ['a ward changed in beds.json only, with no newer event', (c) => { c.wards[1]!.beds = 9; }, 'beds.json wards, Synthetic General, THEATRE'],
+    ['a ward changed with no newer event while ANOTHER ward reported', (c) => { report(c, 'MATERNITY', 41); c.wards[1]!.d = 'ffffffff'; }, 'ward_public, Synthetic General, THEATRE'],
+    ['a ward row gone with no newer event', (c) => { c.wards.splice(1, 1); }, 'ward_public, a ward no longer listed ('],
+    ['a new ward row with no event', (c) => { c.wards.push({ f: 'f-1', c: 'ICU_ADULT', n: 'Synthetic General', d: '44444444', beds: 0, id: 1 }); }, 'ward_public, Synthetic General, ICU_ADULT'],
+    ['a facility row changed in facility_public', (c) => { c.facilityDigest = '1:ffffffffffff'; }, 'facility_public'],
+    ['a facility row changed in facility_public while a ward reported', (c) => { report(c, 'MATERNITY', 41); c.facilityDigest = '1:ffffffffffff'; }, 'facility_public'],
+    ['a facility row changed in beds.json while a ward reported', (c) => { report(c, 'MATERNITY', 41); c.facilities[0]![7] = iso(minutes(5)); }, 'beds.json facilities'],
+    ['a public address changed in beds.json', (c) => { c.extras = []; }, 'beds.json facilities'],
+    ['lga_rollup changed with no ward moved', (c) => { c.rollup = '1:ddddeeeeffff'; }, 'lga_rollup'],
+    ['the newest event below the recorded one, as another database would answer', (c) => { c.event = 39; }, 'newest ward report'],
+    ['beds.json answering the SPA fallback', () => {}, 'beds.json', { body: '<!doctype html><html></html>' }],
+    ['beds.json answering 500', () => {}, 'beds.json', { status: 500 }],
+  ])('plant — %s is a STOP naming it', (_name, plant, part, over) => {
+    const r = readAfter(later(plant), over);
+    expect(r.status, r.out).toBe(1);
+    expect(r.out, 'the plant did not reach the part it targets').toContain(`  WRONG  ${part}`);
+    expect(r.out).toContain('The public output changed across the apply. Run nothing further; paste this whole output back.');
+    expect(r.out).toContain('STOP: a line above reads WRONG.');
+    expect(r.out).not.toContain('PASS');
+  });
+
+  test('plant — a ward that reported and whose row is GONE is a STOP: a report never removes a ward', () => {
+    const c = later((x) => report(x, 'MATERNITY', 41));
+    c.hidden.push({ f: 'f-1', c: 'MATERNITY', id: 41 });
+    c.wards.shift();
+    const r = readAfter(c);
+    expect(r.status, r.out).toBe(1);
+    expect(r.out).toContain("read 'no row', must still have one: a report never removes a ward");
+    expect(r.out).not.toContain('PASS');
+  });
+
+  test.each<[string, (c: City) => void, string]>([
+    ['a report newer than the beds.json it was served', (c) => { c.eventAt = c.generated + 1000; }, 'a ward reported moments ago and beds.json does not hold it yet'],
+    ['a report seconds older than the beds.json it was served', (c) => { c.eventAt = c.generated - 5000; }, 'a ward reported moments ago and beds.json does not hold it yet'],
+    ["a quiet facility's report the area totals may not hold yet", (c) => { c.quietAt = c.now - 4 * 60_000; }, 'a ward that only the area totals count reported moments ago'],
+  ])('plant — before the apply, %s is WAIT, exit 2, and no baseline', (_name, plant, text) => {
     withScratch((root) => {
-      const fp = before(root, outputFixtures({ empty: true }));
-      const r = run(root, SCRIPTS.publicOutput, [ORIGIN, fp], outputFixtures({ empty: true }), DB_ENV);
-      expect(r.status, r.out).toBe(0);
-      expect(r.out).toContain('NOTE: every count, before and after, is 0.');
-      expect(r.out).toContain('PASS (VACUOUS FOR B1): the apply created no public row. With nothing public before it, this cannot show that it changed none.');
-      expect(r.out).not.toContain('PASS: the public output reads exactly');
+      const c = city();
+      plant(c);
+      const r = run(root, SCRIPTS.publicOutput, [ORIGIN], answers(c), DB_ENV);
+      expect(r.status, r.out).toBe(2);
+      expect(r.out).toContain(`WAIT: ${text}`);
+      expect(r.out).not.toMatch(FINGERPRINT_LINE);
+      expect(r.out).not.toContain('RECORDED');
     });
   });
 
-  test('plant — only the envelope moving (v, generated_at, server_now) is not a change', () => {
-    withScratch((root) => {
-      const fp = before(root, outputFixtures());
-      const later = outputFixtures({ body: bedsBody(9384, '2026-09-24T01:13:00Z', [FACILITY_ROW], [WARD_ROW]) });
-      const r = run(root, SCRIPTS.publicOutput, [ORIGIN, fp], later, DB_ENV);
-      expect(r.status, r.out).toBe(0);
-      expect(r.out).toContain('PASS: the public output reads exactly as it did before the apply.');
-    });
-  });
-
-  test.each<[string, (f: Fixtures) => void, string]>([
-    ['a facility row whose updated_at moved in beds.json', (f) => { f[`GET ${ORIGIN}/beds.json`] = { status: 200, body: bedsBody(9384, '2026-09-24T01:13:00Z', [[...FACILITY_ROW.slice(0, 7), '2026-09-24T01:05:00Z']], [WARD_ROW]) }; }, 'beds.json'],
-    ['a ward row gone from beds.json', (f) => { f[`GET ${ORIGIN}/beds.json`] = { status: 200, body: bedsBody(9384, '2026-09-24T01:13:00Z', [FACILITY_ROW], []) }; }, 'beds.json'],
-    ['beds.json answering the SPA fallback', (f) => { f[`GET ${ORIGIN}/beds.json`] = { status: 200, body: '<!doctype html><html></html>' }; }, 'beds.json'],
-    ['beds.json answering 500', (f) => { f[`GET ${ORIGIN}/beds.json`] = { status: 500, body: bedsBody(1, 'x', [FACILITY_ROW], [WARD_ROW]) }; }, 'beds.json'],
-    ['facility_public with the same count and other contents', (f) => { f['PSQL facility_public'] = { out: '1:ffffffffffff' }; }, 'facility_public'],
-    ['ward_public with a row more', (f) => { f['PSQL ward_public'] = { out: '2:1a2b3c4d5e6f' }; }, 'ward_public'],
-    ['lga_rollup with a row', (f) => { f['PSQL lga_rollup'] = { out: '1:abcdefabcdef' }; }, 'lga_rollup'],
-  ])('plant — %s after the apply is a STOP naming it', (_name, plant, part) => {
-    withScratch((root) => {
-      const fp = before(root, outputFixtures());
-      const after = outputFixtures();
-      plant(after);
-      const r = run(root, SCRIPTS.publicOutput, [ORIGIN, fp], after, DB_ENV);
-      expectStopAt(r, part);
-      expect(r.out).toContain('The public output changed across the apply. Run nothing further; paste this whole output back.');
-    });
+  test('plant — after the apply, a beds.json generated before the newest migration is WAIT, never a PASS', () => {
+    const r = readAfter(later((c) => { c.generated = minutes(4); }));
+    expect(r.status, r.out).toBe(2);
+    expect(r.out).toContain('WAIT: beds.json was generated before the newest migration finished, so it cannot show what the apply did.');
+    expect(r.out).not.toContain('PASS');
   });
 
   test('plant — a before-reading that is not a snapshot is no baseline, and says do not apply', () => {
     withScratch((root) => {
-      const r = run(root, SCRIPTS.publicOutput, [ORIGIN], outputFixtures({ body: '<!doctype html>' }), DB_ENV);
+      const r = run(root, SCRIPTS.publicOutput, [ORIGIN], answers(city(), { body: '<!doctype html>' }), DB_ENV);
       expect(r.status, r.out).toBe(1);
       expect(r.out).toContain(`STOP: ${ORIGIN}/beds.json did not answer a snapshot (read 'not-a-snapshot'), so this reading is no baseline. Do not apply.`);
       expect(r.out).not.toMatch(FINGERPRINT_LINE);
@@ -1490,7 +1597,7 @@ describe('scripts/readback_public_output.sh', () => {
   test('plant — no URL, and an http:// URL, STOP with nothing read', () => {
     withScratch((root) => {
       for (const args of [[], ['http://openbed.ng']]) {
-        const r = run(root, SCRIPTS.publicOutput, args, outputFixtures(), DB_ENV);
+        const r = run(root, SCRIPTS.publicOutput, args, answers(city()), DB_ENV);
         expect(r.status, r.out).toBe(2);
         expect(r.out).toContain('Usage: bash scripts/readback_public_output.sh https://openbed.ng');
         expect(r.calls, 'something was read with no usable URL').toEqual([]);
@@ -1500,46 +1607,60 @@ describe('scripts/readback_public_output.sh', () => {
 
   test('plant — no DATABASE_URL STOPs before beds.json or any table is read', () => {
     withScratch((root) => {
-      const r = run(root, SCRIPTS.publicOutput, [ORIGIN], outputFixtures(), { DATABASE_URL: '' });
+      const r = run(root, SCRIPTS.publicOutput, [ORIGIN], answers(city()), { DATABASE_URL: '' });
       expect(r.status, r.out).toBe(2);
       expect(r.out).toContain('STOP: DATABASE_URL is not set, so nothing was read.');
       expect(r.calls).toEqual([]);
     });
   });
 
-  test('plant — a second argument that is not a fingerprint this script printed STOPs before anything is read', () => {
+  test.each<[string, (fp: string) => string]>([
+    ['the runbook placeholder', () => 'PASTE-THE-FINGERPRINT-HERE'],
+    ['the word FINGERPRINT left on', (fp) => `FINGERPRINT ${fp}`],
+    ['one digit of one ward changed', (fp) => fp.replace(':11111111:', ':11111112:')],
+    ['one ward lost from the paste', (fp) => fp.replace(/\+[^+,]+,sum=/, ',sum=')],
+    ['the end cut off', (fp) => fp.slice(0, -4)],
+    ['a fingerprint from before 2026-12-26', () => `beds.json=1/3:cff5b7d39bc7,facility_public=1:ab5561004c76,ward_public=3:657f2cc6f0d7,lga_rollup=${EMPTY}`],
+  ])('plant — a fingerprint with %s STOPs before anything is read', (_name, spoil) => {
     withScratch((root) => {
-      const r = run(root, SCRIPTS.publicOutput, [ORIGIN, 'FINGERPRINT beds.json=0/0:abc'], outputFixtures(), DB_ENV);
+      const fp = before(root);
+      const spoiled = spoil(fp);
+      expect(spoiled, 'the plant changed nothing').not.toBe(fp);
+      const r = run(root, SCRIPTS.publicOutput, [ORIGIN, spoiled], answers(later()), DB_ENV);
       expect(r.status, r.out).toBe(2);
       expect(r.out).toContain("is not a fingerprint this script printed, so nothing was read. Copy the value after 'FINGERPRINT ' from the before-reading, inside single quotes.");
       expect(r.calls).toEqual([]);
     });
   });
 
-  test('could not run — psql failing is an ERROR naming the table, never a verdict', () => {
+  test('could not run — psql failing is an ERROR, never a verdict', () => {
     withScratch((root) => {
-      const f = outputFixtures();
-      f['PSQL ward_public'] = { fail: 2 };
-      const r = run(root, SCRIPTS.publicOutput, [ORIGIN], f, DB_ENV);
+      const r = run(root, SCRIPTS.publicOutput, [ORIGIN], { ...answers(city()), [DB_KEY]: { fail: 2 } }, DB_ENV);
       expect(r.status, r.out).toBe(2);
-      expect(r.out).toContain('ERROR: psql exited 2 reading public.ward_public -- 127 means psql is not on PATH (step P). The reading did not run, so it has no verdict');
+      expect(r.out).toContain('ERROR: psql exited 2 reading the public tables -- 127 means psql is not on PATH (step P). The reading did not run, so it has no verdict');
       expect(r.out).not.toMatch(FINGERPRINT_LINE);
       expect(r.out).not.toContain('PASS');
     });
   });
 
-  test('could not run — psql answering something that is not a count and a digest is an ERROR, never a verdict', () => {
+  test.each<[string, (c: City) => Fixtures, string]>([
+    ['psql answering something that is not the row', (c) => ({ ...answers(c), [DB_KEY]: { out: 'relation does not exist' } }), 'the database did not answer the one JSON row the query builds'],
+    ['ward_public holding one ward twice', (c) => { c.wards.push(c.wards[0]!); return answers(c, { bedsWards: city().wards }); }, 'ward_public lists one ward twice, so its rows cannot be told apart'],
+    ['beds.json holding one ward twice', (c) => answers(c, { bedsWards: [...c.wards, c.wards[0]!] }), 'beds.json lists one ward twice, so its rows cannot be told apart'],
+  ])('could not run — %s is an ERROR, never a verdict', (_name, plant, text) => {
     withScratch((root) => {
-      const f = outputFixtures();
-      f['PSQL lga_rollup'] = { out: 'relation does not exist' };
-      const r = run(root, SCRIPTS.publicOutput, [ORIGIN], f, DB_ENV);
+      const r = run(root, SCRIPTS.publicOutput, [ORIGIN], plant(city()), DB_ENV);
       expect(r.status, r.out).toBe(2);
-      expect(r.out).toContain("is not a count and a digest -- the reading did not run, so it has no verdict");
+      expect(r.out).toContain(text);
+      expect(r.out).toContain('ERROR: node exited 2 reading the public output -- the reading did not run, so it has no verdict');
       expect(r.out).not.toMatch(FINGERPRINT_LINE);
     });
   });
 
-  test('could not run — node failing while summarising beds.json is an ERROR, never a verdict', () => {
+  test.each<[string, string[], string]>([
+    ['the before-reading', [], 'ERROR: node exited 9 reading the public output -- the reading did not run, so it has no verdict'],
+    ['the fingerprint check', ['beds.json=anything'], 'ERROR: node exited 9 checking the fingerprint -- the reading did not run, so it has no verdict'],
+  ])('could not run — node failing in %s is an ERROR, never a verdict', (_name, extra, text) => {
     withScratch((root) => {
       const bin = stubBin(root);
       const realNode = process.execPath;
@@ -1548,12 +1669,12 @@ describe('scripts/readback_public_output.sh', () => {
       }
       writeFileSync(join(bin, 'node'), '#!/usr/bin/env bash\nexit 9\n');
       chmodSync(join(bin, 'node'), 0o755);
-      writeFileSync(join(root, 'fixtures.json'), JSON.stringify(outputFixtures()));
+      writeFileSync(join(root, 'fixtures.json'), JSON.stringify(answers(city())));
       writeFileSync(join(root, 'stub.log'), '');
       let out = '';
       let status = 0;
       try {
-        out = execFileSync('bash', [SCRIPTS.publicOutput, ORIGIN], {
+        out = execFileSync('bash', [SCRIPTS.publicOutput, ORIGIN, ...extra], {
           encoding: 'utf8',
           stdio: ['ignore', 'pipe', 'pipe'],
           env: { ...process.env, ...DB_ENV, PATH: `${bin}:${process.env['PATH'] ?? ''}`, STUB_LOG: join(root, 'stub.log'), STUB_FIXTURES: join(root, 'fixtures.json'), STUB_COUNTS: join(root, 'counts.json') },
@@ -1564,7 +1685,7 @@ describe('scripts/readback_public_output.sh', () => {
         out = `${err.stdout ?? ''}${err.stderr ?? ''}`;
       }
       expect(status, out).toBe(2);
-      expect(out).toContain('ERROR: node exited 9 summarising beds.json -- the reading did not run, so it has no verdict');
+      expect(out).toContain(text);
       expect(out).not.toMatch(FINGERPRINT_LINE);
     });
   });

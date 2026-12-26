@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, readFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { REPO_ROOT, place, withScratch } from './_scratch.js';
 
@@ -217,6 +217,22 @@ describe('seed.sh refuses a non-local database', () => {
     expect(res.out, `a local URL was refused:\n${res.out}`).not.toContain('REFUSING');
     expect(res.status, `a local URL did not complete:\n${res.out}`).toBe(0);
     expect(res.log, `psql was not reached with the URL:\n${res.log}`).toContain(`[${url}]`);
+  });
+
+  test('a checkout on a path holding a space is seeded, every file by its whole path (R-2026-09-30-221 GT)', () => {
+    withScratch((root) => {
+      const checkout = join(root, 'NO NAME', 'repo');
+      cpSync(SEED, join(checkout, 'scripts', 'seed.sh'));
+      for (const dir of ['seed', 'local']) cpSync(join(REPO_ROOT, 'database', dir), join(checkout, 'database', dir), { recursive: true });
+      place(root, 'bin/psql', '#!/bin/sh\ncat > /dev/null\n');
+      chmodSync(join(root, 'bin', 'psql'), 0o755);
+      const res = spawnSync('bash', [join(checkout, 'scripts', 'seed.sh')], {
+        encoding: 'utf8',
+        env: { ...process.env, OPENBED_PSQL: '', DATABASE_URL: LOCAL, PATH: `${join(root, 'bin')}:${process.env['PATH'] ?? ''}` },
+      });
+      expect(res.status, `${res.stdout}${res.stderr}`).toBe(0);
+      expect(res.stdout).toContain('Seeding 001_synthetic_seed.sql...');
+    });
   });
 
   // ---- R-2026-09-29-171, EU-1: THE HATCH NAMES ITS WHOLE SHAPE. ET-1 e refused three

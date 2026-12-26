@@ -217,7 +217,10 @@ fi
 echo "Pausing the 017 pg_cron jobs (local only)..."
 "${PSQL[@]}" < "$ROOT/database/local/pause_scheduled_jobs.sql"
 
-for f in $(printf '%s\n' "${files[@]}" | sort); do
+# The glob is already in name order. Until 2026-12-26 this looped over an unquoted
+# $(... | sort), which split a path holding a space, so a checkout on such a path could not
+# be seeded (R-2026-09-30-221 GT, PR 0).
+for f in "${files[@]}"; do
     echo "Seeding $(basename "$f")..."
     "${PSQL[@]}" < "$f"
 done
