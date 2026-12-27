@@ -8,6 +8,10 @@ Every night a private repository, `openbed-backups`, copies eight tables, checks
 it and stores it in a Backblaze bucket in the EU. Its own README says how. This document is for
 the days when something is lost.
 
+**IF DATA WAS CHANGED OR DELETED WRONGLY, DOWNLOAD THE LAST GOOD COPY TODAY, before anything else**
+(section 1, step 1). A good copy lives about 14 days. The nightly job copies the damage too, marks it
+verified, and the good copies then run out one by one.
+
 | What happened | Go to |
 |---|---|
 | The database is lost or damaged; or it is drill day | Section 1 |
@@ -36,7 +40,7 @@ connection address, or a file name from the bucket.
 ## 1. Restore from an encrypted copy
 
 **The drill and the real thing use the same steps.** The drill stops after step 7 and deletes the
-new project. **Always restore into a NEW project, never over a database that still answers.**
+new project the same day. **Always restore into a NEW project, never over a database that still answers.**
 
 **If Supabase itself still has a daily backup** (Pro only), look at that first: it holds the
 sign-ins and the contacts too. `docs/runbook-supabase-project-creation.md` section 4 says how.
@@ -44,17 +48,23 @@ sign-ins and the contacts too. `docs/runbook-supabase-project-creation.md` secti
 **You need:** the USB stick or the paper copy; the Backblaze sign-in; a deploy checkout of this
 repository at `main`; and `age`, `psql` and `pg_restore` on the Mac.
 
-**Step 1: get the copy.** Sign in to Backblaze in a browser and open the bucket. Under `verified/`,
-take the newest file. Use `unverified/` only if `verified/` has nothing usable, and tell Cowork,
+**Step 1: get the copy.** Sign in to Backblaze in a browser and open the backup bucket. Look under
+`verified/`, and choose by what happened:
+- **The database was lost, or this is a drill: the newest file.**
+- **Data was changed or deleted wrongly: the newest file from BEFORE it happened.** `verified/` means
+  only that the copy matched the database that night, so a copy made after the damage is verified and
+  damaged. If you are not sure when it happened, take an earlier file, and download several.
+
+Use `unverified/` only if `verified/` has nothing usable, and tell Cowork,
 because that copy failed its comparison. **Write down the SHA-1 and the size that Backblaze shows,**
 then download the file. No key has to be made for this.
 
-Then make a private folder, and move the download into it with the name `copy.age`. Paste this, and
-keep the same Terminal window for every step that follows:
+Then make a private folder in your home folder, and move the download into it with the name
+`copy.age`. Paste this, and keep the same Terminal window for every step that follows:
 
 ```bash
 umask 077
-export RESTORE_DIR="$(mktemp -d)"
+export RESTORE_DIR="$(mktemp -d "$HOME/openbed-restore.XXXXXX")"
 open "$RESTORE_DIR"
 ```
 
@@ -99,7 +109,8 @@ sequence app.audit_log_id_seq
 ```
 
 **Step 5: a new project, and its tables.** Make a new Supabase project in **`eu-west-1` (Ireland)**.
-For a drill call it `openbed-restore-drill`. Follow `docs/runbook-supabase-project-creation.md`:
+**In a paid organisation it is charged for while it exists: read the price Supabase shows before you
+confirm.** For a drill call it `openbed-restore-drill`, and delete it the same day. Follow `docs/runbook-supabase-project-creation.md`:
 section 1 (the region), section 2 (the exposed schemas) and "Before applying 017" (pg_cron). Then,
 from the deploy checkout, apply every migration. **Check that the address is the NEW project's.**
 
@@ -159,14 +170,23 @@ psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -tAc "select 'public facilities: ' || co
 unset DATABASE_URL
 ```
 
-Then delete the plain dump, the copy and the folder:
+**Then delete the plain dump. Always, drill or not:**
 
 ```bash
-rm -rf "${RESTORE_DIR:?nothing to delete}"
-unset RESTORE_DIR AGE_KEY_FILE
+rm -f "${RESTORE_DIR:?set RESTORE_DIR to the restore folder first}/openbed.dump"
+unset AGE_KEY_FILE
 ```
 
-**A DRILL ENDS HERE.** Delete the new project in the Supabase dashboard, write the result in the
+**In a real loss, stop there and KEEP the encrypted copy, `copy.age`, until step 13 has passed.** You may
+need to load it again, and the one in the bucket may be gone by then. **In a drill, now,** delete the
+folder and the encrypted copy in it:
+
+```bash
+rm -rf "${RESTORE_DIR:?set RESTORE_DIR to the restore folder first}"
+unset RESTORE_DIR
+```
+
+**A DRILL ENDS HERE.** Delete the new project in the Supabase dashboard the same day, write the result in the
 list at the end of section 6, and press "Ping now" on the drill's check in Healthchecks.
 
 **Steps 8 to 13 are for a real loss only.** Send Cowork the result of step 7 before you start them.
@@ -198,11 +218,14 @@ dashboard (`docs/runbook-cloudflare-pages-beds-json.md`), the ward console
 **Step 11: the operator's sign-in,** by section 12.3 of `docs/runbook-supabase-project-creation.md`.
 
 **Step 12: each facility's contacts and ward sign-ins,** by section 12.4 of that document, from the
-signed originals. **Until this is done no ward can report, and every bed count on the page is as old
+founder's own current list (section 7) and the signed originals. The list has what changed since signing. **Until this is done no ward can report, and every bed count on the page is as old
 as the copy.** The page shows each count's age. Telephone each facility and say so.
 
 **Step 13: the backup.** The role exists again but has no password and cannot sign in. Do section 5,
 then run the nightly job by hand and see it pass.
+
+**Only now delete the encrypted copy:** the last block of step 7. In a new Terminal window, first type
+`export RESTORE_DIR=` and drag the `openbed-restore` folder into it.
 
 ## 2. The USB stick is lost
 
@@ -269,14 +292,44 @@ delete a file. A hidden file is still there, and still locked until 13 days afte
 
 1. **Delete the key,** in Backblaze, Application Keys. That stops it at once. The next nightly copy
    will fail until step 3 is done.
-2. **Make a new one,** limited to the one bucket, **write only**. The job refuses a key that can do
-   anything more.
-3. **Put it in `openbed-backups`:** the secrets `B2_KEY_ID` and `B2_APPLICATION_KEY`. Both change.
+2. **Make a new one with Backblaze's command-line tool. Do NOT use the website's "Write Only" type:** that
+   key can also delete files and change the bucket's rules (tried 2026-12-26). It is more dangerous than
+   the key that leaked, and the job refuses it. The right key can do exactly two things, `listBuckets` and
+   `writeFiles`, in the backup bucket alone.
+
+   **You need** the tool (`brew install b2-tools`) and the account's **master key**, its id and the key
+   itself. If the master key was not kept, generate a new one on Backblaze's Application Keys page. That
+   page says that doing so cancels the old master key.
+
+   **Sign in.** Paste this line on its own. It asks for the master key's id, then for the key, which does
+   not show as you type or paste it. **Never put the key on the command line itself.**
+
+   ```bash
+   b2 account authorize
+   ```
+
+   **Make the key.** First type `export BACKUP_BUCKET=` followed by the backup bucket's name. **This prints the
+   new key once, on the screen, and never again:** first its id, then the secret. Keep the window open
+   until step 3 is done.
+
+   ```bash
+   b2 key create --bucket "${BACKUP_BUCKET:?set BACKUP_BUCKET to the name of the backup bucket first}" openbed-backup-upload-only listBuckets,writeFiles
+   ```
+3. **Put it in `openbed-backups`:** the secrets `B2_KEY_ID` and `B2_APPLICATION_KEY`. Both change. Then **sign
+   the tool out,** which removes what it stored on the Mac:
+
+   ```bash
+   b2 account clear
+   unset BACKUP_BUCKET
+   ```
+
+   **Then clear the window** with Command-K, and close it. The secret was on the screen.
 4. **Run the nightly job by hand and see it pass.**
 5. **Look in the bucket,** with hidden files shown. Expect one file a night, plus one for each run by
    hand. **Too many files:** the bucket has a storage limit and a stranger's files count towards it, so
    a full bucket makes the nightly copy fail. Tell Cowork before deleting anything. **A recent copy that
-   is hidden:** remove the hide marker, which brings it back, and do it that day.
+   is hidden:** remove the hide marker, which should bring it back, and do it that day. **We have not tried
+   this.** Tell Cowork what you see before and after.
 6. **Find out how it leaked.** Anyone who can push to any branch of `openbed-backups` can read all its
    secrets. If that is how, the database password and the Healthchecks address leaked too: do section 5,
    and make a new address for the check.
@@ -343,6 +396,13 @@ work.
 - [ ] The uptime monitor still reaches the database, so the project never looks idle
 - [ ] The privacy notice no longer says that service logs are kept for 7 days. Free keeps 1 day
 - [ ] The restore drill's check exists in Healthchecks (section 6)
+- [ ] **The founder holds their own current list of every facility's contacts and every ward's sign-in address,
+      kept outside Supabase,** and has said where it will be kept up to date from now on. The copy holds
+      neither, and Free has no backup of its own, so without this list they would be lost with the database
+
+**Keeping that list:** change it on the day a contact or a ward sign-in changes. When a contact is erased
+(section 12.6 of `docs/runbook-supabase-project-creation.md`), erase it from the list too. It holds
+personal data: never in this repository, a chat, or `openbed-backups`.
 
 **What Free takes away** (Supabase's documents, read 2026-12-26; read them again on the day):
 
@@ -391,6 +451,10 @@ for more than 8 hours, then open the console: it must say "Signed out".
 **How:** change the plan in the Supabase organisation's billing page. Then switch both session limits on
 again (`docs/runbook-supabase-project-creation.md`, section 3), and see a daily backup listed the next
 day. **Leave the nightly copy running.** It is off-site, and Supabase's backups are not.
+
+**Before it comes to that, prune the history of scheduled jobs,** at whichever of these comes first: that
+history reaches **100 MB**; the whole database reaches **200 MB**; or **2027-06-30**. Nothing prunes it today,
+so it needs a change by Claude Code.
 
 **To read the size.** It only reads. The first line is the database, and the second is the history of
 scheduled jobs, the largest part of it (27 MB of 42 MB on 2026-12-27).
