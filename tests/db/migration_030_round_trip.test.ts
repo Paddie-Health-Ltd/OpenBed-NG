@@ -138,6 +138,8 @@ describe('migration 030 round trip', () => {
     // the projection and the snapshot generator, and none of 030's triggers; inTx reverses it first.
     expect(LATER, 'the set of migrations above 030 changed: this file reverses them first, and its own state expectations must be re-read').toEqual([
       '031_facility_address.sql',
+      // 032 (R-2026-09-30-221 GT) adds a role with SELECT on 030's two tables and touches no trigger.
+      '032_backup_role.sql',
     ]);
     const s = await inTx(state);
     expect(s.newTriggers).toEqual(Object.fromEntries(Object.entries(NEW_TRIGGERS).map(([n, t]) => [n, NEW_DEF(n, t)])));

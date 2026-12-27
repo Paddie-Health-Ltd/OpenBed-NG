@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
@@ -190,6 +190,10 @@ export const EXCLUDED: readonly Excluded[] = [
   { anchor: '**3. The apply.** Only after fences 1 and 2 have both read as they must.', reason: 'a real migration apply', shapeIs: 'the PATH line, the apply, the unset', shape: exactly(APPLY) },
   { anchor: '**2. The before-reading.**', reason: 'hosted, over the network', shapeIs: 'the public read-back of https://openbed.ng, with no fingerprint', shape: exactly([PATH_LINE, 'bash scripts/readback_public_output.sh https://openbed.ng', 'unset DATABASE_URL']) },
   { anchor: '**4. The after-reading.**', reason: 'hosted, over the network', shapeIs: 'the public read-back of https://openbed.ng, with the fingerprint', shape: holds("bash scripts/readback_public_output.sh https://openbed.ng 'PASTE-THE-FINGERPRINT-HERE'") },
+  // 032's apply (R-2026-09-30-223 GV) writes its fences out in full, so each of these is a second fence with the same body.
+  { anchor: '**4. The apply.** Only when 2 and 3 have both read as they must.', reason: 'a real migration apply', shapeIs: 'the PATH line, the apply, the unset', shape: exactly(APPLY) },
+  { anchor: '**3. The before-reading.**', reason: 'hosted, over the network', shapeIs: 'the public read-back of https://openbed.ng, with no fingerprint', shape: exactly([PATH_LINE, 'bash scripts/readback_public_output.sh https://openbed.ng', 'unset DATABASE_URL']) },
+  { anchor: '**5. The after-reading.**', reason: 'hosted, over the network', shapeIs: 'the public read-back of https://openbed.ng, with the fingerprint', shape: holds("bash scripts/readback_public_output.sh https://openbed.ng 'PASTE-THE-FINGERPRINT-HERE'") },
   { anchor: 'The reload. The first line waits silently', reason: 'NOTIFY: nothing to compile, and a live schema reload would race rpc_over_http_live', shapeIs: 'the pgrst reload notify', shape: holds("notify pgrst, 'reload schema'") },
   // W2 (R-2026-09-30-175 EY-4): the fire drill's two writes to cron.job, in docs/runbook-sensor.md. Run here
   // the restore would switch the LOCAL jobs back on, and every db test holds them paused.
@@ -213,7 +217,21 @@ const RED = /ERROR|FATAL|WARNING|STOP|psql: error|command not found|No such file
 const DENIED = 'ERROR:  permission denied for table snapshot_current';
 const RETENTION_ROW = /^(openbed_check_withdrawn_facility_accounts|openbed_erase_lapsed_ward_logins|openbed_prune_ended_auth_sessions)\|[^|]*\|/;
 
+/** 032's reading: the lines the runbook says it must print, read from the runbook's own block, against what it printed. */
+function backupRoleLines(r: Run): string[] {
+  const text = readFileSync(join(REPO_ROOT, 'docs', 'runbook-supabase-project-creation.md'), 'utf8');
+  const want = /```\n(openbed_backup login=false[\s\S]*?)\n```/.exec(text)?.[1]?.split('\n') ?? [];
+  if (want.length !== 14) return [`the runbook's expected block for 032's reading was read as ${want.length} lines, not fourteen`];
+  const got = r.stdout.split('\n').map((l) => l.trim()).filter((l) => l !== '');
+  return JSON.stringify(got) === JSON.stringify(want) ? [] : [`032's reading does not print what the runbook says it must.\n  printed:\n${got.join('\n')}\n  expected:\n${want.join('\n')}`];
+}
+
 export const EXPECTATIONS: readonly Expectation[] = [
+  // 032's apply (R-2026-09-30-223 GV).
+  { anchor: '**2. The dry run.** It changes nothing.', shapeIs: 'the dry run', shape: exactly(DRY_RUN), check: pendingZero },
+  { anchor: '**6. The second dry run.**', shapeIs: 'the dry run', shape: exactly(DRY_RUN), check: pendingZero },
+  { anchor: '**7. Who can execute what.**', shapeIs: 'the grants read-back', shape: exactly([PATH_LINE, 'bash scripts/readback_function_grants.sh', 'unset DATABASE_URL']), required: [/^PASS: /m] },
+  { anchor: '**8. What the role is, and everything it can reach.**', shapeIs: 'the reading of what 032 created', shape: holds('openbed_backup'), check: backupRoleLines },
   {
     anchor: '**The first line asks for the apply time**',
     shapeIs: "the post-apply read, ending in anon's select and its rollback",
