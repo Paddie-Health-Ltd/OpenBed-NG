@@ -9,7 +9,8 @@
 --
 -- Empirical state at base: 001-031 applied locally; hosted at 031
 -- (database/migrations/applied-hosted.json, recorded 2026-10-08). No role of this name
--- exists. The owner role postgres reads rolsuper f, rolcreaterole t and rolbypassrls t, on
+-- exists on the local stack at base; hosted was not read for it, and block (a) is what
+-- answers if one does. The owner role postgres reads rolsuper f, rolcreaterole t and rolbypassrls t, on
 -- the local stack and (Cowork's and the design's readings) on hosted.
 --
 -- WHAT IT CHANGES, and nothing else:
@@ -19,7 +20,7 @@
 --      later (R-2026-09-30-221): until then nothing can sign in as it.
 --   b. USAGE on schema app, and SELECT on eight tables and on the identity sequences of
 --      three of them. The list is packages/fixtures/backup-classification.json, which says
---      of every table and column in the database whether the backup carries it, and why.
+--      of every table and column of app and public whether the backup carries it, and why.
 --   c. A SELECT policy for this role on the two tables that have row security forced:
 --      app.facility_agreement and app.facility_reporting_approval.
 --
