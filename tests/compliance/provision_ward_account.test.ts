@@ -222,8 +222,8 @@ const classify = async (): Promise<Classify> =>
 
 const REF = 'abcdefghijklmnopqrst';
 const OTHER = 'zyxwvutsrqponmlkjihg';
-const LOCAL_API = 'http://127.0.0.1:54321';
-const LOCAL_DB = 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
+const LOCAL_API = 'http://127.0.0.1:24321';
+const LOCAL_DB = 'postgresql://postgres:postgres@127.0.0.1:24322/postgres';
 const HOSTED_API = `https://${REF}.supabase.co`;
 // Hosted-shaped fixtures carry NO password: scripts/lint_no_secrets.sh refuses a password
 // in a URL for any host but this machine, synthetic or not. The two properties a password
@@ -231,13 +231,13 @@ const HOSTED_API = `https://${REF}.supabase.co`;
 // refusal never prints it -- are asserted on the local database URL instead.
 const HOSTED_DB = `postgresql://postgres@db.${REF}.supabase.co:5432/postgres`;
 const POOLER_DB = `postgresql://postgres.${REF}@aws-0-eu-west-1.pooler.supabase.com:6543/postgres`;
-const LOCAL_DB_WITH_PASSWORD = 'postgresql://postgres:p%40ss%3Aword@127.0.0.1:54322/postgres';
+const LOCAL_DB_WITH_PASSWORD = 'postgresql://postgres:p%40ss%3Aword@127.0.0.1:24322/postgres';
 
 describe('the host check (BP-6 5) — scripts/provision_target.mjs', () => {
   test.each([
     ['the local defaults, the most ordinary run of all', LOCAL_API, LOCAL_DB, undefined, 'local'],
     ['a test stub on a scratch port beside the local database', 'http://127.0.0.1:61234', LOCAL_DB, undefined, 'local'],
-    ['localhost and [::1]', 'http://localhost:54321', 'postgresql://postgres:postgres@[::1]:54322/postgres', undefined, 'local'],
+    ['localhost and [::1]', 'http://localhost:24321', 'postgresql://postgres:postgres@[::1]:24322/postgres', undefined, 'local'],
     ['a local database URL whose password holds @ and :, which must not move the parsed host', LOCAL_API, LOCAL_DB_WITH_PASSWORD, undefined, 'local'],
     ['a hosted pair, direct', HOSTED_API, HOSTED_DB, REF, REF],
     ['a hosted pair through the pooler', HOSTED_API, POOLER_DB, REF, REF],

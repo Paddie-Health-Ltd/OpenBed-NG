@@ -129,13 +129,13 @@ describe('seed.sh refuses a non-local database', () => {
 
   // ---- R-2026-09-29-170, ET-1: a host the check did not see. Each was run red
   // first against aa72345's seed.sh, with the stub psql recording what it got.
-  const LOCAL = pg('postgres:postgres@127.0.0.1:54322/postgres');
+  const LOCAL = pg('postgres:postgres@127.0.0.1:24322/postgres');
   const QUERY_REFUSAL = 'carries a query string -- a host or hostaddr parameter there overrides the host this check reads';
   const SCHEME_REFUSAL = 'must begin with postgresql:// or postgres:// -- anything else psql reads as a database name';
   const HATCH_REFUSAL = 'OPENBED_PSQL must be exactly: docker exec -i supabase_db_<project> psql [-U <name>] [-d <name>] -- the hatch reaches a local container only';
 
   test('plant — a local URL with ?host= naming another host is refused, and psql is never called (ET-1 a)', () => {
-    const res = runSeed(pg('postgres:postgres@127.0.0.1:54322/postgres?host=evil.invalid'));
+    const res = runSeed(pg('postgres:postgres@127.0.0.1:24322/postgres?host=evil.invalid'));
     expect(res.status, `a query override was accepted:\n${res.out}\n${res.log}`).toBe(2);
     expect(res.out).toContain(QUERY_REFUSAL);
     expect(res.log, `psql was reached:\n${res.log}`).toBe('');
@@ -188,7 +188,7 @@ describe('seed.sh refuses a non-local database', () => {
     // A raw `@` in the password: the parse strips at the FIRST `@`, so the
     // authority it prints would carry the rest of the password.
     ['the host-list refusal', { DATABASE_URL: pg('postgres:s3c@retpw@localhost:5432,db.prod.invalid:5432/app') }, 'retpw'],
-    ['the query refusal', { DATABASE_URL: pg('postgres:s3cretpw@127.0.0.1:54322/postgres?host=evil.invalid') }, 's3cretpw'],
+    ['the query refusal', { DATABASE_URL: pg('postgres:s3cretpw@127.0.0.1:24322/postgres?host=evil.invalid') }, 's3cretpw'],
     ['the scheme refusal', { DATABASE_URL: 'postgres:s3cretpw@localhost:5432/app' }, 's3cretpw'],
     ['the hatch refusal', { OPENBED_PSQL: `psql ${pg('postgres:s3cretpw@db.prod.invalid/app')}` }, 's3cretpw'],
   ])('plant — %s prints no credential and no query (ET-1 f)', (_name, extra, secret) => {
@@ -201,13 +201,13 @@ describe('seed.sh refuses a non-local database', () => {
   });
 
   test.each([
-    ['127.0.0.1 with credentials', pg('postgres:postgres@127.0.0.1:54322/postgres')],
+    ['127.0.0.1 with credentials', pg('postgres:postgres@127.0.0.1:24322/postgres')],
     // NO CREDENTIALS -- the form the first version of this parser refused. It
     // stripped credentials BEFORE the scheme, so `${'postgres'}ql://localhost:5432/db`
     // parsed its host as `postgresql` and was rejected. Ordinary, and broken for
     // one turn; this is the plant that would have caught it.
     ['localhost with NO credentials', pg('localhost:5432/postgres')],
-    ['127.0.0.1 with NO credentials', pg('127.0.0.1:54322/postgres')],
+    ['127.0.0.1 with NO credentials', pg('127.0.0.1:24322/postgres')],
     ['the docker-compose host `db`', pg('postgres:postgres@db:5432/postgres')],
   ])('positive control — %s is NOT refused', (_name, url) => {
     // A guard that refuses everything is a rubber stamp: these are the forms every

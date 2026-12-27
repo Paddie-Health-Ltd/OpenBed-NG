@@ -231,7 +231,7 @@ describe('tracked origins — the selector', () => {
   });
 
   test('anti-vacuity — the selector is TOTAL: it never returns undefined and never throws', () => {
-    for (const host of ['', '   ', 'localhost:5173', '127.0.0.1:54321', '[::1]:8788', 'LOCALHOST', 'x'.repeat(200), 'a.b.c.d.e.f']) {
+    for (const host of ['', '   ', 'localhost:5173', '127.0.0.1:24321', '[::1]:8788', 'LOCALHOST', 'x'.repeat(200), 'a.b.c.d.e.f']) {
       const env = environmentForHost(host);
       expect(['production', 'local'], `the selector returned ${String(env)} for ${JSON.stringify(host)}`).toContain(env);
       expect(typeof supabaseDirectOrigin(host)).toBe('string');

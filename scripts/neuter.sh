@@ -55,7 +55,7 @@ VITEST="$ROOT/node_modules/.bin/vitest"
 [ -x "$VITEST" ] || { echo "ERROR: no vitest at $VITEST -- the harness cannot run tests there" >&2; exit 2; }
 
 export NEUTER_ROOT="$ROOT"
-export NEUTER_DB_URL="${DATABASE_URL:-postgresql://postgres:postgres@127.0.0.1:54322/postgres}"
+export NEUTER_DB_URL="${DATABASE_URL:-postgresql://postgres:postgres@127.0.0.1:24322/postgres}"
 
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/openbed-neuter.XXXXXX")"
 TARGET=""

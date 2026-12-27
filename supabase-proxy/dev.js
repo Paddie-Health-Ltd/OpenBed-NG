@@ -9,7 +9,7 @@ import { makeHandler } from './handler.ts';
 import LIST from './allow-list.json';
 
 const handle = makeHandler({
-  origin: 'http://127.0.0.1:54321',
+  origin: 'http://127.0.0.1:24321',
   list: LIST,
   stamp: { commit: 'local-dev', dirty: true, note: 'supabase-proxy/dev.js -- not a deployment' },
 });

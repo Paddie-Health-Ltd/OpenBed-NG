@@ -66,7 +66,7 @@ const expiringSession = (): Session => sessionFromTokens(tokenResponse({ expSeco
 
 function holderWith(session: Session, refresh: (t: string) => Promise<unknown>): SessionHolder {
   return new SessionHolder({
-    apiUrl: 'http://127.0.0.1:54321',
+    apiUrl: 'http://127.0.0.1:24321',
     anonKey: 'not-a-key',
     session,
     refresh,
@@ -262,7 +262,7 @@ describe('the holder — an unusable session blocks the write', () => {
     // in any case.
     let calls = 0;
     const h = new SessionHolder({
-      apiUrl: 'http://127.0.0.1:54321',
+      apiUrl: 'http://127.0.0.1:24321',
       anonKey: 'not-a-key',
       session: expiringSession(),
       now: () => Date.now() + 3 * HOUR * 1000,
@@ -418,7 +418,7 @@ describe('the classification — what keeps a session and what ends it (R-2026-1
   test('plant — while the device clock is untrusted nothing here changes: the holder never refreshes early', async () => {
     let calls = 0;
     const h = new SessionHolder({
-      apiUrl: 'http://127.0.0.1:54321',
+      apiUrl: 'http://127.0.0.1:24321',
       anonKey: 'not-a-key',
       session: expiringSession(),
       now: () => Date.now() + 3 * HOUR * 1000,

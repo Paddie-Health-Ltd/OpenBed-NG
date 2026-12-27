@@ -87,7 +87,7 @@ const userBody = (id: string) => ({
   hashed_token: TOKEN,
   email_otp: TOKEN,
   verification_type: 'signup',
-  action_link: `http://127.0.0.1:54321/auth/v1/verify?token=${TOKEN}&type=magiclink`,
+  action_link: `http://127.0.0.1:24321/auth/v1/verify?token=${TOKEN}&type=magiclink`,
 });
 /** A stub that answers each request with the next entry, and the last entry for ever after. */
 function answers(...queue: [number, unknown][]): Handler {

@@ -18,7 +18,7 @@ import { anonKey, apiUrl } from '../setup/local-keys.js';
  *   - the PRIMARY origin is supabase-proxy/handler.ts's own makeHandler, built from the real allow-list and served
  *     from an in-process node:http server (a small adapter turns the request into a web Request and the Response
  *     back into bytes). It is the code that runs at api.openbed.ng, with its upstream fetch pointed at the local stack;
- *   - the FALLBACK is the local stack (127.0.0.1:54321), reached through a COUNTING FORWARDER, so that case 4 can
+ *   - the FALLBACK is the local stack (127.0.0.1:24321), reached through a COUNTING FORWARDER, so that case 4 can
  *     assert the fallback origin received NOTHING. The forwarder adds no behaviour: it relays each request to the stack;
  *   - the client is SessionHolder and the console's own submitPublish, moved into apps/ward-console/src/publish.ts so
  *     a test with no DOM can call it (main.ts reads `window` at module load).
