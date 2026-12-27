@@ -475,7 +475,7 @@ describe('runbook migration expectation', () => {
     ).toEqual([]);
   });
 
-  test('the expectation is actually parsed — all four sites read ONE, and both filename parsers name 032', () => {
+  test('the expectation is actually parsed — all four sites read ZERO, and both filename parsers name nothing', () => {
     // WITHOUT THIS, every assertion above passes when a regex stops matching.
     // RESTATED 2026-10-07 (R-2026-09-30-208 GH), in the change that records 030's hosted
     // apply: while 030 was pending (R-2026-09-30-205 GE) this leg read ONE and named it.
@@ -491,16 +491,19 @@ describe('runbook migration expectation', () => {
     // below, which inserts a name and reads it back.
     // Restated for 032 (R-2026-09-30-223 GV): one file is pending again, so each count reads ONE and each
     // filename parser returns the one name, which is the stronger proof it reached the text.
-    expect(expectedPendingCount(RUNBOOK_TEXT), 'the prose pending-count parser matched nothing').toBe(1);
-    expect(fencedPendingCount(RUNBOOK_TEXT), 'the fenced pending-count parser matched nothing').toBe(1);
-    expect(stopBulletPendingCount(RUNBOOK_TEXT), 'the stop-bullet parser matched nothing').toBe(1);
-    expect(ledgerSiteCounts(RUNBOOK_TEXT), 'the ledger sentence was not found — its parser matched nothing').toEqual({ ledger: 31, pending: 1 });
+    // Restated for 032's apply (R-2026-09-30-225 GX): nothing is pending again, so -- as after 031's apply -- THE COUNTS are
+    // what prove the parsers reached the text, and the plant leg below proves the filename parsers'
+    // reach. The ledger sentence reads thirty-two rows.
+    expect(expectedPendingCount(RUNBOOK_TEXT), 'the prose pending-count parser matched nothing').toBe(0);
+    expect(fencedPendingCount(RUNBOOK_TEXT), 'the fenced pending-count parser matched nothing').toBe(0);
+    expect(stopBulletPendingCount(RUNBOOK_TEXT), 'the stop-bullet parser matched nothing').toBe(0);
+    expect(ledgerSiteCounts(RUNBOOK_TEXT), 'the ledger sentence was not found — its parser matched nothing').toEqual({ ledger: 32, pending: 0 });
 
-    expect(expectedWouldApply(RUNBOOK_TEXT), 'step 5 does not name the pending migration').toEqual(['032_backup_role.sql']);
-    expect(fencedWouldApply(RUNBOOK_TEXT), "step 5's fence does not print the pending migration").toEqual(['032_backup_role.sql']);
+    expect(expectedWouldApply(RUNBOOK_TEXT), 'step 5 names a pending migration and hosted holds them all').toEqual([]);
+    expect(fencedWouldApply(RUNBOOK_TEXT), "step 5's fence prints a WOULD APPLY line and nothing is pending").toEqual([]);
   });
 
-  test('plant — the ledger sentence left at its pre-032 count is rejected', () => {
+  test('plant — the ledger sentence left at its pre-apply count is rejected', () => {
     // The fourth site's miss in the other direction: the three sites restated for the apply,
     // this one still saying one pending. Restated for 030's apply (R-2026-09-30-208 GH);
     // while 030 was pending it planted 0 against 1, and after 029's apply (R-2026-09-30-203
@@ -508,11 +511,12 @@ describe('runbook migration expectation', () => {
     // Restated for 031's apply (R-2026-09-30-215 GN): nothing is pending, so the ledger sentence says ZERO, and the plant
     // is the pre-apply count, one. While 031 was pending (R-2026-09-30-214 GN) it planted 0 against 1.
     // Restated for 032 (R-2026-09-30-223 GV): one file is pending, so it plants 0 against 1 again.
-    const planted = RUNBOOK_TEXT.replace('with `1 migration(s) pending.` from the\ndry run', 'with `0 migration(s) pending.` from the\ndry run');
+    // Restated for 032's apply (R-2026-09-30-225 GX): nothing is pending, so the plant is the pre-apply count, one, against zero.
+    const planted = RUNBOOK_TEXT.replace('with `0 migration(s) pending.` from the\ndry run', 'with `1 migration(s) pending.` from the\ndry run');
     expect(planted, 'the plant did not change the ledger sentence').not.toBe(RUNBOOK_TEXT);
-    expect(ledgerSiteCounts(planted)?.pending, 'the plant did not reach the parsed sentence').toBe(0);
+    expect(ledgerSiteCounts(planted)?.pending, 'the plant did not reach the parsed sentence').toBe(1);
     expect(expectationViolations(planted, forwardMigrations(REPO_ROOT), frozenMigrations(REPO_ROOT)).join('\n')).toContain(
-      "step 5's prose states 1 pending but its ledger sentence says 0",
+      "step 5's prose states 0 pending but its ledger sentence says 1",
     );
   });
 
@@ -527,11 +531,12 @@ describe('runbook migration expectation', () => {
     // count is now 30, and the plant is the pre-apply count, 29. Unchanged by 031 (R-2026-09-30-214 GN): hosted
     // still held 30 rows until 031's own apply. Restated for 031's apply (R-2026-09-30-215 GN): the row count is now
     // 31, and the plant is the pre-apply count, 30. Unchanged by 032 (R-2026-09-30-223 GV): hosted still holds 31 rows
-    // until 032's own apply.
-    const planted = RUNBOOK_TEXT.replace('On hosted today that is `31`, with', 'On hosted today that is `30`, with');
+    // until 032's own apply. Restated for 032's apply (R-2026-09-30-225 GX): the row count is now 32, and the plant is
+    // the pre-apply count, 31.
+    const planted = RUNBOOK_TEXT.replace('On hosted today that is `32`, with', 'On hosted today that is `31`, with');
     expect(planted, 'the plant did not change the ledger sentence').not.toBe(RUNBOOK_TEXT);
     expect(expectationViolations(planted, forwardMigrations(REPO_ROOT), frozenMigrations(REPO_ROOT)).join('\n')).toContain(
-      "step 5's ledger sentence says hosted holds 30 rows, but applied-hosted.json records 31",
+      "step 5's ledger sentence says hosted holds 31 rows, but applied-hosted.json records 32",
     );
   });
 
@@ -556,17 +561,19 @@ describe('runbook migration expectation', () => {
     // both sites, as it did after 030's apply, 029's and 028's. While 031 was pending
     // (R-2026-09-30-214 GN) it REPLACED the named file.
     // Restated for 032 (R-2026-09-30-223 GV): one file is pending again, so the plant REPLACES the named file in both sites.
+    // Restated for 032's apply (R-2026-09-30-225 GX): nothing is pending, so the plant INSERTS a pending file into both sites,
+    // as it did after 031's apply.
     const planted = RUNBOOK_TEXT.replace(
-      'naming `032_backup_role.sql`; and the dry',
-      'naming `032_planted.sql`; and the dry',
+      'there must be no `WOULD APPLY` line; and the dry',
+      'there must be exactly one `WOULD APPLY` line, naming `033_planted.sql`; and the dry',
     ).replace(
-      '  WOULD APPLY     : 032_backup_role.sql   <- dry run\n1 migration(s) pending.',
-      '  WOULD APPLY     : 032_planted.sql   <- dry run\n1 migration(s) pending.',
+      '```\n0 migration(s) pending.\n```\n\n*Restated 2026-12-27 (R-2026-09-30-225 GX), in the change that records 032',
+      '```\n  WOULD APPLY     : 033_planted.sql   <- dry run\n0 migration(s) pending.\n```\n\n*Restated 2026-12-27 (R-2026-09-30-225 GX), in the change that records 032',
     );
     expect(planted, 'the plant changed neither site').not.toBe(RUNBOOK_TEXT);
-    expect(planted.split('032_planted.sql').length - 1, 'the plant did not reach BOTH sites').toBe(2);
-    expect(expectedWouldApply(planted), 'the prose filename parser is dead').toEqual(['032_planted.sql']);
-    expect(fencedWouldApply(planted), 'the fenced filename parser is dead').toEqual(['032_planted.sql']);
+    expect(planted.split('033_planted.sql').length - 1, 'the plant did not reach BOTH sites').toBe(2);
+    expect(expectedWouldApply(planted), 'the prose filename parser is dead').toEqual(['033_planted.sql']);
+    expect(fencedWouldApply(planted), 'the fenced filename parser is dead').toEqual(['033_planted.sql']);
   });
 
   test('the DATED historical fences are not read as the current one', () => {
@@ -600,17 +607,19 @@ describe('runbook migration expectation', () => {
     // Re-aimed by R-2026-09-30-208 GH, at the 2026-10-07 fence (030 pending), now the one nearest
     // the current block, which prints nothing pending: what must survive is [] and zero.
     const planted = RUNBOOK_TEXT.replace(
-      '  WOULD APPLY     : 031_facility_address.sql   <- dry run\n1 migration(s) pending.\nMigrations complete (1 applied this run).',
+      '  WOULD APPLY     : 032_backup_role.sql   <- dry run\n1 migration(s) pending.\nMigrations complete (1 applied this run).',
       '  WOULD APPLY     : 999_not_real.sql   <- dry run\n7 migration(s) pending.\nMigrations complete (1 applied this run).',
     );
-    expect(planted, 'the plant did not reach the dated 2026-10-08 fence').not.toBe(RUNBOOK_TEXT);
+    expect(planted, 'the plant did not reach the dated 2026-12-27 fence').not.toBe(RUNBOOK_TEXT);
 
     // Re-aimed by R-2026-09-30-215 GN, at the 2026-10-08 fence (031 pending), now the one nearest the current
     // block, which prints nothing pending: what must survive is [] and zero. While 031 was pending
     // (R-2026-09-30-214 GN) the current block named it, and the 2026-10-07 fence was the nearest.
     // Restated for 032 (R-2026-09-30-223 GV): the current block names 032, so what must survive is that name and a count of one.
-    expect(fencedWouldApply(planted), 'a dated historical fence is being read as the current expectation').toEqual(['032_backup_role.sql']);
-    expect(fencedPendingCount(planted), 'a dated historical count is being read as the current one').toBe(1);
+    // Re-aimed by R-2026-09-30-225 GX, at the 2026-12-27 fence (032 pending), now the one nearest the current
+    // block, which prints nothing pending: what must survive is [] and zero.
+    expect(fencedWouldApply(planted), 'a dated historical fence is being read as the current expectation').toEqual([]);
+    expect(fencedPendingCount(planted), 'a dated historical count is being read as the current one').toBe(0);
     expect(expectationViolations(planted, forwardMigrations(REPO_ROOT), frozenMigrations(REPO_ROOT))).toEqual([]);
   });
 
@@ -625,12 +634,14 @@ describe('runbook migration expectation', () => {
     // the prose says nothing is pending. While 031 was pending (R-2026-09-30-214 GN) it was the fence
     // left at zero while the prose named 031.
     // Restated for 032 (R-2026-09-30-223 GV): the fence left at its pre-032 state, zero pending, while the prose names 032.
+    // Restated for 032's apply (R-2026-09-30-225 GX): the half-restatement is the fence still printing 032 while the prose
+    // says nothing is pending.
     const planted = RUNBOOK_TEXT.replace(
-      '```\n  WOULD APPLY     : 032_backup_role.sql   <- dry run\n1 migration(s) pending.\n```',
-      '```\n0 migration(s) pending.\n```',
+      '```\n0 migration(s) pending.\n```\n\n*Restated 2026-12-27 (R-2026-09-30-225 GX), in the change that records 032',
+      '```\n  WOULD APPLY     : 032_backup_role.sql   <- dry run\n0 migration(s) pending.\n```\n\n*Restated 2026-12-27 (R-2026-09-30-225 GX), in the change that records 032',
     );
     expect(planted, 'the plant did not change the fenced block').not.toBe(RUNBOOK_TEXT);
-    expect(fencedWouldApply(planted), 'the plant did not reach the parsed fence').toEqual([]);
+    expect(fencedWouldApply(planted), 'the plant did not reach the parsed fence').toEqual(['032_backup_role.sql']);
 
     const violations = expectationViolations(
       planted,
@@ -674,13 +685,15 @@ describe('runbook migration expectation', () => {
     // applied -- the runbook still naming it as the one pending file. While 031 was pending
     // (R-2026-09-30-214 GN) the plant named 030, which hosted holds, in place of 031.
     // Restated for 032 (R-2026-09-30-223 GV): the plant names 031, which hosted holds, in place of 032.
+    // Restated for 032's apply (R-2026-09-30-225 GX): the plant is the same slip for 032, which the founder has just applied --
+    // the runbook still naming it as the one pending file.
     const planted = RUNBOOK_TEXT.replace(
-      'naming `032_backup_role.sql`; and the dry',
-      'naming `031_facility_address.sql`; and the dry',
+      'there must be no `WOULD APPLY` line; and the dry',
+      'there must be exactly one `WOULD APPLY` line, naming `032_backup_role.sql`; and the dry',
     );
     expect(planted, 'the plant did not change the parsed bullet').not.toBe(RUNBOOK_TEXT);
     expect(expectedWouldApply(planted), 'the plant did not reach the parsed line').toEqual([
-      '031_facility_address.sql',
+      '032_backup_role.sql',
     ]);
 
     const violations = expectationViolations(
@@ -703,11 +716,12 @@ describe('runbook migration expectation', () => {
     // Restated for 031's apply (R-2026-09-30-215 GN): the plant is the pre-apply count, one, against zero unapplied.
     // While 031 was pending (R-2026-09-30-214 GN) it planted zero against one.
     // Restated for 032 (R-2026-09-30-223 GV): the pre-032 count, zero, against the one unapplied.
+    // Restated for 032's apply (R-2026-09-30-225 GX): the plant is the pre-apply count, one, against zero unapplied.
     const planted = RUNBOOK_TEXT.replace(
-      'run must end\n  `1 migration(s) pending.`',
       'run must end\n  `0 migration(s) pending.`',
+      'run must end\n  `1 migration(s) pending.`',
     );
-    expect(expectedPendingCount(planted), 'the plant did not reach the parsed count').toBe(0);
+    expect(expectedPendingCount(planted), 'the plant did not reach the parsed count').toBe(1);
 
     const violations = expectationViolations(
       planted,
@@ -715,7 +729,7 @@ describe('runbook migration expectation', () => {
       frozenMigrations(REPO_ROOT),
     );
     expect(violations.join('\n'), 'a stale count was accepted').toContain(
-      'step 5 states 0 migration(s) pending, but 1 forward migration(s) are unapplied',
+      'step 5 states 1 migration(s) pending, but 0 forward migration(s) are unapplied',
     );
   });
 
@@ -725,7 +739,7 @@ describe('runbook migration expectation', () => {
     // migration. Both statements are in the same list, four lines apart, and the
     // document shipped that way.
     const planted = RUNBOOK_TEXT.replace(
-      'than\n  `1 migration(s) pending.`: stop and report.**',
+      'than\n  `0 migration(s) pending.`: stop and report.**',
       'than zero: stop and report.**',
     );
     expect(planted, 'the plant did not change the stop bullet').not.toBe(RUNBOOK_TEXT);
@@ -749,7 +763,7 @@ describe('runbook migration expectation', () => {
     // The leg above catches a bullet with no count; this catches one that looks
     // restated and is not.
     const planted = RUNBOOK_TEXT.replace(
-      'than\n  `1 migration(s) pending.`: stop and report.**',
+      'than\n  `0 migration(s) pending.`: stop and report.**',
       'than `3 migration(s) pending.`: stop and report.**',
     );
     expect(stopBulletPendingCount(planted), 'the plant did not reach the parsed count').toBe(3);

@@ -1019,12 +1019,16 @@ wrong on a correct run teaches whoever runs it to ignore stop conditions.
 Restated 2026-09-14: until then this read `exactly 13 migration(s) pending.`, and
 migration 014 made that wrong.
 
-- **The hosted project today** holds 001 through 031 (see step 7), and the
+- **The hosted project today** holds 001 through 032 (see step 7), and the
   repository ends at 032. Every file up to and including
-  `031_facility_address.sql` must read `already applied`;
-  there must be exactly one `WOULD APPLY` line, naming `032_backup_role.sql`; and the dry
+  `032_backup_role.sql` must read `already applied`;
+  there must be no `WOULD APPLY` line; and the dry
   run must end
-  `1 migration(s) pending.` Apply it by the fences under "032's apply" below, which are written out in full.
+  `0 migration(s) pending.` A migration added after this one is applied by the fences below, in the order step 5 gives them.
+- **Restated 2026-12-27 (R-2026-09-30-225 GX), in the change that records 032's
+  hosted apply.** Until then this expected 001 through 031, exactly one `WOULD APPLY`
+  line naming `032_backup_role.sql`, and `1 migration(s) pending.` The founder's dry run
+  printed exactly that on 2026-12-27, and the apply that followed took the ledger to 32.
 - **Restated 2026-12-27 (R-2026-09-30-223 GV), in the change that ADDS 032.** Until then
   this expected no `WOULD APPLY` line and `0 migration(s) pending.`, which was right
   from 031's hosted apply while the repository also ended at 031.
@@ -1155,10 +1159,14 @@ migration 014 made that wrong.
   `3 migration(s) pending.` The founder's run printed exactly those three, in
   that order, and applied them. Left as it was, the expectation would now read
   wrong on a correct run, which is the failure this section is about.
-- **Any `WOULD APPLY` line OTHER than the one named above, or any count other than
-  `1 migration(s) pending.`: stop and report.** Another file pending means
+- **Any `WOULD APPLY` line AT ALL, or any count other than
+  `0 migration(s) pending.`: stop and report.** Another file pending means
   either a migration reached the repository after the list was last restated, or
   hosted is not where this document says it is.
+  - *Restated 2026-12-27 (R-2026-09-30-225 GX), in the change that records 032's
+    hosted apply. Until then this bullet read "Any `WOULD APPLY` line OTHER than the one
+    named above, or any count other than `1 migration(s) pending.`", which was right from
+    #140's merge until the apply.*
   - *Restated 2026-12-27 (R-2026-09-30-223 GV), in the change that adds 032. Until then
     this bullet read "Any `WOULD APPLY` line AT ALL, or any count other than
     `0 migration(s) pending.`", which was right from 031's hosted apply until this
@@ -1886,6 +1894,7 @@ node scripts/freeze_applied_migrations.mjs 19 YYYY-MM-DD R-YYYY-MM-DD-NN
 - [x] Frozen boundary recorded, 2026-09-17: 17 migrations, `001_app_schema_and_migration_ledger.sql` first, `017_snapshot_schedule.sql` last (R-2026-09-17-01), with the frozen_migrations placeholder moved to 018 in the same change
 - [x] Frozen boundary recorded, 2026-09-22: 18 migrations, `001_app_schema_and_migration_ledger.sql` first, `018_close_mirror_read_and_push_surfaces.sql` last (R-2026-09-22-52), with the frozen_migrations placeholder moved to 019 in the same change. `ledger_rows: 18`, matching the `18` read from hosted `app.schema_migrations` in the apply session; the recorder would have refused any other number.
 - [x] Frozen boundary recorded, 2026-10-07: 30 migrations, `001_app_schema_and_migration_ledger.sql` first, `030_truncate_guard_audit_tables.sql` last (R-2026-09-30-208 GH), recorded by `node scripts/freeze_applied_migrations.mjs 30 2026-10-07 R-2026-09-30-208`. `ledger_rows: 30`. On 2026-10-07 the founder's second dry run (fence 5 of "030's apply") pasted a tail reading `0 migration(s) pending.`; the lines above the tail were not pasted, so the `30` is the count of forward files in the repository at `e364cc1` with nothing pending, and is not a ledger row count read from hosted. 030's sha256 is the tracked file's at `e364cc1`, the checkout the founder ran from; the file is unchanged since the commit that added it.
+- [x] Frozen boundary recorded, 2026-12-27: 32 migrations, `001_app_schema_and_migration_ledger.sql` first, `032_backup_role.sql` last (R-2026-09-30-225 GX), recorded by `node scripts/freeze_applied_migrations.mjs 32 2026-12-27 R-2026-09-30-225`. `ledger_rows: 32`, matching the thirty-two `already applied` lines of the founder's second dry run (step 6 of "032's apply") and the 32 ledger rows Cowork read on hosted at 04:13 UTC. 032's sha256 is the tracked file's at `d5732cd`, the checkout the founder ran from.
 - [x] Frozen boundary recorded, 2026-10-08: 31 migrations, `001_app_schema_and_migration_ledger.sql` first, `031_facility_address.sql` last (R-2026-09-30-215 GN), recorded by `node scripts/freeze_applied_migrations.mjs 31 2026-10-08 R-2026-09-30-215`. `ledger_rows: 31`. On 2026-10-08 the founder's second dry run (fence 5 of "031's apply") pasted a tail reading `0 migration(s) pending.`; the lines above the tail were not pasted, so the `31` is the count of forward files in the repository at `0e287fc` with nothing pending, and is not a ledger row count read from hosted. 031's sha256 is the tracked file's at `0e287fc`, the checkout the founder ran from; the file is unchanged since the commit that added it (`de640cf`).
 - [x] Frozen boundary recorded, 2026-10-06: 29 migrations, `001_app_schema_and_migration_ledger.sql` first, `029_facility_reporting_approval.sql` last (R-2026-09-30-203 GC), recorded by `node scripts/freeze_applied_migrations.mjs 29 2026-10-06 R-2026-09-30-203`. `ledger_rows: 29`. On 2026-10-06 the founder's second dry run (fence 5 of "029's apply") pasted a tail reading `already applied : 029_facility_reporting_approval.sql` and `0 migration(s) pending.`; the lines above the tail were not pasted. 029's sha256 is the tracked file's at `55fa3bc`, the checkout the founder ran from; the file is unchanged since the commit that added it.
 - [x] Frozen boundary recorded, 2026-09-30: 28 migrations, `001_app_schema_and_migration_ledger.sql` first, `028_operator_scheduler_status.sql` last (R-2026-09-30-177 FA-5 b), recorded by `node scripts/freeze_applied_migrations.mjs 28 2026-09-30 R-2026-09-30-177`. `ledger_rows: 28`, matching the twenty-eight `already applied` lines of the founder's second dry run (fence 5 of "028's apply"). 028's sha256 is the tracked file's at `7b71b28`, the checkout the founder ran from; the file is unchanged since the commit that added it.
@@ -1932,7 +1941,7 @@ compared, because they add wards up.
 *Restated 2026-12-26.* Until then this said the comparison "is valid only while no ward can
 publish (R-2026-09-24-74 BB-3)", which means while no ward account existed, and that an
 apply after go-live needed a different reading, designed then. This is that reading. **It
-has not yet been used on hosted: 032's apply is its first use.** The hosted records below
+was first used on hosted at 032's apply, on 2026-12-27, and read `PASS` with none `MOVED` (R-2026-09-30-225 GX; until then this said it had not yet been used).** The hosted records below
 that quote the old condition are records of runs made with the old reading, and stand.
 
 **Six fences, in this order. A stop condition never shares a fence with the step it
@@ -2905,10 +2914,17 @@ apply: it is, on 2026-10-08 (R-2026-09-30-215 GN).
 
 ### 032's apply — the backup role (R-2026-09-30-221 GT, R-2026-09-30-223 GV)
 
-**Not yet run.** The founder runs it after the pull request that adds 032 merges, **one
-step at a time, and Cowork reads each result before the next.** Every command is written
-out here, so nothing has to be fetched from "020's apply". No app and no Worker is
-redeployed, before or after. Claude Code runs nothing hosted.
+**Run on 2026-12-27** by the founder, from a clean deploy checkout at
+`d5732cd3bbb2c122d918978a6acd0b61320c2d97` (#140's merge). The readings are in the checkbox at
+the end of this section. **It was not run the way the steps below are written:** on Cowork's
+word the founder did not paste the eight steps by hand, and Cowork did not read between steps
+4 and 8. No app and no Worker was redeployed. Claude Code ran nothing hosted and observed
+nothing hosted: every reading here was relayed by Cowork (R-2026-09-30-225 GX).
+*Restated 2026-12-27 (R-2026-09-30-225 GX): until then this read "Not yet run. The founder
+runs it after the pull request that adds 032 merges, one step at a time, and Cowork reads each
+result before the next. Every command is written out here, so nothing has to be fetched from
+'020's apply'. No app and no Worker is redeployed, before or after. Claude Code runs nothing
+hosted."*
 
 **What 032 changes** (its header says why). It creates one role, `openbed_backup`, that can
 read eight tables of `app` and three identity sequences and can do nothing else, and one
@@ -2917,8 +2933,8 @@ in:** 032 sets no password. The founder sets one, and allows the login, later, w
 nightly job is ready. No table, function, row or public page changes, and wards can keep
 reporting throughout.
 
-**This is the first use on hosted of the public-output reading that allows for wards
-reporting** (R-2026-09-30-221 GT, D). Make no change in the admin app from ten minutes
+**This was the first use on hosted of the public-output reading that allows for wards
+reporting** (R-2026-09-30-221 GT, D), and it read `PASS` (R-2026-09-30-225 GX). Make no change in the admin app from ten minutes
 before step 3 until step 5 has passed.
 
 **1. Bring the deploy checkout to the merged commit.** Set `DEPLOY_TREE` to its path first.
@@ -3074,23 +3090,37 @@ does not. A line naming something outside `app` means Supabase lets every role r
 is not 032's doing, and it still needs a ruling before the role is given a login.
 
 **Do NOT set a password or allow the login now.** That is a later founder step, after the
-nightly job is reviewed.
+nightly job is reviewed. *On 2026-12-27, after the apply, the role had neither (R-2026-09-30-225 GX).*
 
 **The down migration is not applied here on anyone's own authority.** It drops the role with
 its login and its password, and so stops the backup.
 
 **Afterwards, the same day:** the frozen boundary is recorded with `32`, in the pull request
-that records this apply. The nightly backup compares the hosted ledger with that record, so
-an apply without its record fails that night's backup.
+that records this apply: it is, on 2026-12-27 (R-2026-09-30-225 GX). The nightly backup compares
+the hosted ledger with that record, so an apply without its record fails that night's backup.
+
+- [x] On 2026-12-27, 032 applied, by the founder, from a clean deploy checkout at `d5732cd3bbb2c122d918978a6acd0b61320c2d97` (#140's merge). Everything here is relayed by Cowork, who read the full log of both runs (R-2026-09-30-225 GX). **How it differed from the steps above:** Cowork wrote one script that runs these same commands and stops at the first unexpected result. It is not in this repository. It ran twice: "check" (steps 1 to 3, which change nothing), which Cowork read; then "apply" (steps 1 to 8). **So nobody read between steps 4 and 8: the script's own stops stood in for that.** **Step 2:** thirty-one `already applied` lines, one `WOULD APPLY` line naming `032_backup_role.sql`, and "1 migration(s) pending." **Step 3:** `RECORDED`, with beds.json `1/4:c32711760989`, facility_public `1:12660115781a`, lga_rollup `0:d41d8cd98f00` and newest event 86. **Step 4:** "Migrations complete (1 applied this run)."; the ledger row reads 2026-12-27 04:10:31 UTC. **Step 5:** `WAIT` once, because beds.json was older than the migration, then **`PASS`: all four ward rows compared, none `MOVED`. This was the first hosted use of the reading that allows for wards reporting.** No ward reported in between, so its `MOVED` case has still not been seen on hosted. **Step 6:** thirty-two `already applied` lines, no `WOULD APPLY` line, "0 migration(s) pending." **Step 7:** `PASS`, 38 functions, every line ok. **Step 8:** exactly the fourteen lines. **Cowork's own reading of hosted at 04:13 UTC:** 32 ledger rows, the last 032; the role has no login, is not a superuser, does not bypass row security, has a limit of 4 and the read-only default, and is a member of no role; it cannot select `app.facility_contact` and has no usage on schema `auth`; `app` holds exactly the two `openbed_backup_read` policies.
 
 ### Expected output, including the one line that looks like a failure and is not
 
-**On the hosted project today** (001 through 031 applied, and the repository ends at
-032), the dry run prints thirty-one `already applied` lines and:
+**On the hosted project today** (001 through 032 applied, and so does the repository
+end), the dry run prints thirty-two `already applied` lines and:
+
+```
+0 migration(s) pending.
+```
+
+*Restated 2026-12-27 (R-2026-09-30-225 GX), in the change that records 032's hosted
+apply.* Until then this block showed thirty-one `already applied` lines, one WOULD APPLY
+line naming `032_backup_role.sql`, and a count of one -- right while hosted was at 031 and
+the repository ended at 032. That is what the founder's dry run printed on 2026-12-27, and
+the apply that followed ended with the last line below. It is kept with the other dated runs
+rather than overwritten:
 
 ```
   WOULD APPLY     : 032_backup_role.sql   <- dry run
 1 migration(s) pending.
+Migrations complete (1 applied this run).   <- apply
 ```
 
 *Restated 2026-12-27 (R-2026-09-30-223 GV), in the change that adds 032.* Until then this
@@ -3461,8 +3491,14 @@ this paragraph read twenty-two, 002 through 023, and twenty-three.*
 count:**
 
 Expect the ledger query to return one row per forward migration file APPLIED TO
-THAT PROJECT. **On hosted today that is `31`, with `1 migration(s) pending.` from the
-dry run.** The one pending is 032, in the repository and not yet applied. On 2026-10-08 the founder's second dry run after 031's apply ended with
+THAT PROJECT. **On hosted today that is `32`, with `0 migration(s) pending.` from the
+dry run.** On 2026-12-27 the founder's second dry run after 032's apply printed thirty-two
+`already applied` lines, 001 through 032, and no `WOULD APPLY` line, and Cowork read 32 rows in
+the ledger.
+*Restated 2026-12-27 (R-2026-09-30-225 GX), in the change that records 032's hosted
+apply; until then it read `31` with `1 migration(s) pending.`, 032 in the repository and
+not yet applied.*
+On 2026-10-08 the founder's second dry run after 031's apply ended with
 `0 migration(s) pending.`; the founder pasted that tail only, so the thirty-one
 `already applied` lines, 001 through 031, were not read, and the zero count is what
 excludes any `WOULD APPLY` line.
@@ -3997,7 +4033,7 @@ than a number that has to be maintained.)* This table
 previously recorded server versions only, which left the one tool every SQL
 result above passed through unrecorded.
 
-**Hosted now holds 001 through 031.** Migrations 014, 015 and 016 were applied on
+**Hosted now holds 001 through 032.** Migrations 014, 015 and 016 were applied on
 2026-09-16 (R-2026-09-16-02), 017 on 2026-09-17 (R-2026-09-17-01), **018 on
 2026-09-22 at 05:40:40 UTC (R-2026-09-22-52)**, **019 on 2026-09-23
 (R-2026-09-23-69)**, **020 on 2026-09-24 (R-2026-09-24-77)**, **021 on 2026-09-24
@@ -4005,9 +4041,13 @@ result above passed through unrecorded.
 (R-2026-09-25-105)**, **024 on 2026-09-27 (R-2026-09-27-139)**, **025 and 026
 together, in one run, on 2026-09-28 (R-2026-09-28-149)**, **027 on 2026-09-30
 (R-2026-09-30-175)**, **028 on 2026-09-30 (R-2026-09-30-177)**, **029 on 2026-10-06
-(R-2026-09-30-203)**, **030 on 2026-10-07 (R-2026-09-30-208)**, and **031 on 2026-10-08 (R-2026-09-30-215)**; step 5 carries each run's output, its post-apply probe, the
+(R-2026-09-30-203)**, **030 on 2026-10-07 (R-2026-09-30-208)**, **031 on 2026-10-08 (R-2026-09-30-215)**, and **032 on 2026-12-27 at 04:10:31 UTC (R-2026-09-30-225)**; step 5 carries each run's output, its post-apply probe, the
 owners read, the reader-policy read, 017's jobs read, 018's pre-apply reading and
 read-back, and the frozen-boundary record.
+
+*Restated 2026-12-27 (R-2026-09-30-225 GX), in the change that records 032's hosted
+apply.* Until then this read *"Hosted now holds 001 through 031."*, its list ending at
+031 on 2026-10-08 (R-2026-09-30-215).
 
 *Restated 2026-10-08 (R-2026-09-30-215 GN), in the change that records 031's hosted
 apply.* Until then this read *"Hosted now holds 001 through 030."*, its list ending at

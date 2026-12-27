@@ -11,9 +11,9 @@
     "to green a failing build is the one thing it must never be used for."
   ],
   "project_ref": "klrlpxysjsjpdkeqdhvl",
-  "observed": "2026-10-08",
-  "ruling": "R-2026-09-30-215",
-  "ledger_rows": 31,
+  "observed": "2026-12-27",
+  "ruling": "R-2026-09-30-225",
+  "ledger_rows": 32,
   "frozen": [
     {
       "file": "001_app_schema_and_migration_ledger.sql",
@@ -138,6 +138,10 @@
     {
       "file": "031_facility_address.sql",
       "sha256": "63bba7ca0b9c913ae845d2436e4ceebeff214c41b9d6978848c35d3c73653e20"
+    },
+    {
+      "file": "032_backup_role.sql",
+      "sha256": "5679c4b20e6a10135e0b9cb46cf2a0d168698d1e28f2589be6bab779313a50af"
     }
   ]
 }
