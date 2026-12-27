@@ -38,7 +38,7 @@ import * as adapter from '../../apps/public-dashboard/functions/api/health.js';
 // A local host on purpose: supabaseDirectOrigin then names the local stack, never the
 // hosted project. The path is the route's.
 const URL_OF = (q = ''): string => `http://127.0.0.1:8788/api/health${q}`;
-const LOCAL_ORIGIN = 'http://127.0.0.1:54321';
+const LOCAL_ORIGIN = 'http://127.0.0.1:24321';
 const KEY = 'test-only-not-a-credential';
 
 const SERVER_NOW = '2026-09-30T04:00:00.000+00:00';

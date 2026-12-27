@@ -174,8 +174,8 @@
 import postgres from 'postgres';
 import { classifyTarget } from './provision_target.mjs';
 
-const LOCAL_DB = 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
-const LOCAL_API = 'http://127.0.0.1:54321';
+const LOCAL_DB = 'postgresql://postgres:postgres@127.0.0.1:24322/postgres';
+const LOCAL_API = 'http://127.0.0.1:24321';
 const FLAGS = new Set(['email', 'facility', 'category', 'role', 'project-ref']);
 
 function parseArgs(argv) {

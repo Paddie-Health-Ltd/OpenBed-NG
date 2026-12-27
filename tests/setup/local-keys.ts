@@ -27,8 +27,8 @@
  */
 import { LOCAL_PUBLISHABLE_KEY } from '@openbed/origins/keys';
 
-export const LOCAL_DB_URL = 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
-export const LOCAL_API_URL = 'http://127.0.0.1:54321';
+export const LOCAL_DB_URL = 'postgresql://postgres:postgres@127.0.0.1:24322/postgres';
+export const LOCAL_API_URL = 'http://127.0.0.1:24321';
 
 /** Re-exported, never restated: packages/origins/publishable-keys.json is the one site. */
 export const LOCAL_ANON_KEY = LOCAL_PUBLISHABLE_KEY;

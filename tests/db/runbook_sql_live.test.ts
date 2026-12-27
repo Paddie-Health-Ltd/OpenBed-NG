@@ -60,7 +60,7 @@ import { BLOCKS, commandFenceAt, fingerprint, runFence, shown, tables, type Bloc
  * tests/db/runbook_12_4_12_5_sql_live.test.ts with their own fixtures, and the partition does
  * not gate them.
  * Verbatim under bash, from the repository root, against the LOCAL stack.
- * beforeAll refuses anything but host 127.0.0.1 or localhost on port 54322 before any fence
+ * beforeAll refuses anything but host 127.0.0.1 or localhost on port 24322 before any fence
  * runs, because the fences delete by id. The environment is an ALLOWLIST, never process.env:
  * PATH, LANG, LC_MESSAGES=C, a scratch HOME and PSQLRC=/dev/null (so a developer's ~/.psqlrc
  * and ~/.pgpass do not apply), DATABASE_URL, PGOPTIONS with a lock and a statement timeout,
@@ -136,7 +136,7 @@ const SUPABASE_DOC = 'docs/runbook-supabase-project-creation.md';
 const PATH_LINE = 'export PATH="/opt/homebrew/opt/libpq/bin:$PATH"';
 
 const LOCAL_HOSTS = ['127.0.0.1', 'localhost'];
-const LOCAL_PORT = '54322';
+const LOCAL_PORT = '24322';
 
 const INERT_FACILITY = '0e000000-0000-4000-8000-000000000165';
 const INERT_PROBE = 'nobody@example.invalid';
@@ -1003,7 +1003,7 @@ describe('plants: each runs only its planted fence, from a copy of the runbook',
     // host but the local stack, and the host is all the spawn check reads.
     ['a DATABASE_URL naming another host', { DATABASE_URL: 'postgresql://postgres@db.example.invalid:5432/postgres' }, 'its DATABASE_URL names the host db.example.invalid, not the local stack'],
     ['the local URL with ?host=db.example.invalid', { DATABASE_URL: ((): string => { const u = new URL(dbUrl()); u.search = '?host=db.example.invalid'; return String(u); })() }, 'its DATABASE_URL carries a query string (?host=db.example.invalid)'],
-    ['a DATABASE_URL that does not parse as a URL', { DATABASE_URL: 'host=127.0.0.1 port=54322' }, 'its DATABASE_URL (host=127.0.0.1 port=54322) does not parse as a URL'],
+    ['a DATABASE_URL that does not parse as a URL', { DATABASE_URL: 'host=127.0.0.1 port=24322' }, 'its DATABASE_URL (host=127.0.0.1 port=24322) does not parse as a URL'],
     ['PGHOSTADDR beside the local URL', { PGHOSTADDR: '192.0.2.1' }, 'its environment holds PGHOSTADDR, outside the allowlist'],
   ] as const)('plant — the spawn check refuses 897 with %s, and it is not run', (_what, env, message) => {
     const f = fenceAt('**HOW TO CHECK THE CONDITION, rather than remembering it.**');

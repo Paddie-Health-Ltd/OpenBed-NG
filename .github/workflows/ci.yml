@@ -201,23 +201,12 @@ jobs:
           fi
           psql --version
 
-      # GF (R-2026-09-30-206): take the ports `supabase start` binds out of the kernel's
-      # ephemeral range BEFORE it binds them. 54321-54329 lie inside Linux's default range
-      # (32768-60999), and `supabase start` has failed on 54324 about 1 job in 100 with no
-      # holder named in the log. The cause is INFERRED, not observed: a transient outbound
-      # socket holding the port at bind time. The setting is read back in the same step and the
-      # step fails if the range is not in it, so a runner that refused the write is a loud
-      # failure here and not a silent no-op. A recurrence with this step in force and its
-      # read-back visible in the run's log reopens the ruling.
-      - name: Reserve the Supabase local ports from the ephemeral range
-        run: |
-          sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
-          sysctl net.ipv4.ip_local_reserved_ports
-          got=$(sysctl -n net.ipv4.ip_local_reserved_ports)
-          case ",$got," in
-            *,54320-54329,*) ;;
-            *) echo "ERROR: net.ipv4.ip_local_reserved_ports reads '$got' after the write; 54320-54329 is not reserved" >&2; exit 1 ;;
-          esac
+      # GW (R-2026-09-30-224), replacing GF's reservation (R-2026-09-30-206): the ports `supabase
+      # start` binds lie BELOW the kernel's ephemeral range, so no outbound socket can be handed
+      # one. The range is read from this runner's kernel, not assumed, and the step fails if a
+      # port is inside it. A reservation could not free a port already held: run 52043621536.
+      - name: The Supabase local ports are below this runner's ephemeral range
+        run: node scripts/check_local_ports.mjs
 
       # The Supabase CLI is a devDependency, so the version is pinned by
       # package-lock.json rather than by a marketplace action's tag. One fewer
@@ -226,14 +215,14 @@ jobs:
         run: npx supabase start
 
       # GF: read-only. Runs only when a step before it failed, which includes the start. It
-      # names who holds 54320-54329 (every TCP state, with the owning process) and which
+      # names who holds 24320-24329 (every TCP state, with the owning process) and which
       # containers exist, and the job still fails. No retry, no teardown, no
       # --ignore-health-check: each would hide the cause.
       - name: Who holds the Supabase ports, and which containers exist (read-only)
         if: failure()
         run: |
-          echo "--- TCP sockets on 54320-54329, every state, with the owning process"
-          sudo ss -ltnap | awk 'NR == 1 || $4 ~ /:5432[0-9]$/'
+          echo "--- TCP sockets on 24320-24329, every state, with the owning process"
+          sudo ss -ltnap | awk 'NR == 1 || $4 ~ /:2432[0-9]$/'
           echo "--- containers"
           docker ps -a
 
@@ -243,18 +232,18 @@ jobs:
       - name: Apply migrations
         run: bash scripts/run_migrations.sh
         env:
-          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:24322/postgres
 
       - name: Load synthetic seed
         run: bash scripts/seed.sh
         env:
-          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:24322/postgres
 
       - name: RLS negative suite and database tests
         # See the compliance job: junit alone prints nothing to the log.
         run: npx vitest run --project db --reporter=default --reporter=junit --outputFile=junit-db.xml
         env:
-          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:24322/postgres
 
       - name: Red-disposition counts (Standard O)
         if: always()
@@ -308,23 +297,12 @@ jobs:
           fi
           psql --version
 
-      # GF (R-2026-09-30-206): take the ports `supabase start` binds out of the kernel's
-      # ephemeral range BEFORE it binds them. 54321-54329 lie inside Linux's default range
-      # (32768-60999), and `supabase start` has failed on 54324 about 1 job in 100 with no
-      # holder named in the log. The cause is INFERRED, not observed: a transient outbound
-      # socket holding the port at bind time. The setting is read back in the same step and the
-      # step fails if the range is not in it, so a runner that refused the write is a loud
-      # failure here and not a silent no-op. A recurrence with this step in force and its
-      # read-back visible in the run's log reopens the ruling.
-      - name: Reserve the Supabase local ports from the ephemeral range
-        run: |
-          sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
-          sysctl net.ipv4.ip_local_reserved_ports
-          got=$(sysctl -n net.ipv4.ip_local_reserved_ports)
-          case ",$got," in
-            *,54320-54329,*) ;;
-            *) echo "ERROR: net.ipv4.ip_local_reserved_ports reads '$got' after the write; 54320-54329 is not reserved" >&2; exit 1 ;;
-          esac
+      # GW (R-2026-09-30-224), replacing GF's reservation (R-2026-09-30-206): the ports `supabase
+      # start` binds lie BELOW the kernel's ephemeral range, so no outbound socket can be handed
+      # one. The range is read from this runner's kernel, not assumed, and the step fails if a
+      # port is inside it. A reservation could not free a port already held: run 52043621536.
+      - name: The Supabase local ports are below this runner's ephemeral range
+        run: node scripts/check_local_ports.mjs
 
       # ITS OWN RUNNER AND ITS OWN DATABASE, NOT SHARED WITH db-tests. The
       # decisive reason: db-tests is a rollback-only suite over a pristine corpus
@@ -341,26 +319,26 @@ jobs:
         run: npx supabase start
 
       # GF: read-only. Runs only when a step before it failed, which includes the start. It
-      # names who holds 54320-54329 (every TCP state, with the owning process) and which
+      # names who holds 24320-24329 (every TCP state, with the owning process) and which
       # containers exist, and the job still fails. No retry, no teardown, no
       # --ignore-health-check: each would hide the cause.
       - name: Who holds the Supabase ports, and which containers exist (read-only)
         if: failure()
         run: |
-          echo "--- TCP sockets on 54320-54329, every state, with the owning process"
-          sudo ss -ltnap | awk 'NR == 1 || $4 ~ /:5432[0-9]$/'
+          echo "--- TCP sockets on 24320-24329, every state, with the owning process"
+          sudo ss -ltnap | awk 'NR == 1 || $4 ~ /:2432[0-9]$/'
           echo "--- containers"
           docker ps -a
 
       - name: Apply migrations
         run: bash scripts/run_migrations.sh
         env:
-          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:24322/postgres
 
       - name: Load synthetic seed
         run: bash scripts/seed.sh
         env:
-          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:24322/postgres
 
       # CLASSIFICATION (Clause 5): GUARD-AHEAD-OF-SUBJECT, and the claim stated
       # exactly. This job executes the full gate 2 decomposition against a real
@@ -379,7 +357,7 @@ jobs:
       - name: Golden path, then ratchet
         run: bash scripts/run_e2e.sh
         env:
-          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:24322/postgres
 
       - name: Red-disposition counts for the ratchet (Standard O)
         if: always()

@@ -32,7 +32,7 @@ const SCRIPT = 'run_migrations.sh';
 const REFUSAL = 'no forward migrations found in';
 
 /** No credentials on purpose: this file must never hold a password-bearing URL. */
-const DB_URL = 'postgresql://127.0.0.1:54322/postgres';
+const DB_URL = 'postgresql://127.0.0.1:24322/postgres';
 
 interface Run {
   status: number | null;

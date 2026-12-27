@@ -123,7 +123,7 @@ elif [[ -n "${DATABASE_URL:-}" ]]; then
 else
     command -v psql >/dev/null 2>&1 || { echo "ERROR: psql not on PATH. Install postgresql-client, or set OPENBED_PSQL." >&2; exit 2; }
     : "${PGHOST:=127.0.0.1}"
-    : "${PGPORT:=54322}"
+    : "${PGPORT:=24322}"
     : "${PGUSER:=postgres}"
     : "${PGDATABASE:=postgres}"
     export PGPASSWORD="${PGPASSWORD:?set PGPASSWORD or DATABASE_URL}"

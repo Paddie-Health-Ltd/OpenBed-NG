@@ -26,7 +26,7 @@ shopt -u nocasematch
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SEED_DIR="$ROOT/database/seed"
 
-URL="${DATABASE_URL:-postgresql://postgres:postgres@127.0.0.1:54322/postgres}"
+URL="${DATABASE_URL:-postgresql://postgres:postgres@127.0.0.1:24322/postgres}"
 
 # Guard: local only. `--i-know-what-i-am-doing` is deliberately absent; there is
 # no legitimate reason to seed synthetic facilities into a remote database.

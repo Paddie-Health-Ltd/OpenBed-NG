@@ -85,7 +85,7 @@ const pg = (rest: string): string => `postgres${'ql'}://${rest}`;
 const PG_UP = (rest: string): string => `POSTGRES${'QL'}://${rest}`;
 const PW = `pass${'word'}`;
 const HOSTED = 'admin:hunter2@db.prod.example.com:5432/app';
-const LOCAL = 'postgres:postgres@127.0.0.1:54322/postgres';
+const LOCAL = 'postgres:postgres@127.0.0.1:24322/postgres';
 const URL_PAT = 'Postgres URL with password';
 const KW_PAT = 'Postgres keyword DSN with password';
 
@@ -116,12 +116,12 @@ const ES_RED: ReadonlyArray<readonly [string, string, string]> = [
 /** The ordinary controls: [name, line]. Each must exit 0. */
 const ES_GREEN: ReadonlyArray<readonly [string, string]> = [
   ['the local URL', `DATABASE_URL=${pg(LOCAL)}`],
-  ['localhost', `DATABASE_URL=${pg('postgres:postgres@localhost:54322/postgres')}`],
-  ['LOCALHOST', `DATABASE_URL=${pg('postgres:postgres@LOCALHOST:54322/postgres')}`],
-  ['[::1]', `DATABASE_URL=${pg('postgres:postgres@[::1]:54322/postgres')}`],
+  ['localhost', `DATABASE_URL=${pg('postgres:postgres@localhost:24322/postgres')}`],
+  ['LOCALHOST', `DATABASE_URL=${pg('postgres:postgres@LOCALHOST:24322/postgres')}`],
+  ['[::1]', `DATABASE_URL=${pg('postgres:postgres@[::1]:24322/postgres')}`],
   ['db, bare, with no port', `DATABASE_URL=${pg('postgres:postgres@db/postgres')}`],
-  ['0.0.0.0', `DATABASE_URL=${pg('postgres:postgres@0.0.0.0:54322/postgres')}`],
-  ['a keyword DSN on host 127.0.0.1', `const dsn = "host=127.0.0.1 port=54322 user=postgres ${PW}=postgres";`],
+  ['0.0.0.0', `DATABASE_URL=${pg('postgres:postgres@0.0.0.0:24322/postgres')}`],
+  ['a keyword DSN on host 127.0.0.1', `const dsn = "host=127.0.0.1 port=24322 user=postgres ${PW}=postgres";`],
   ['a local URL on the same line as prose naming a hosted host', `DATABASE_URL=${pg(LOCAL)} # the hosted one is db.prod.example.com`],
   // The amendment's three: comparisons and an arrow are not keyword DSNs.
   ['a triple-equals comparison of the pass-word key to empty', `if (u.${PW} === '') return;`],
@@ -256,7 +256,7 @@ describe('secret scan', () => {
   });
 
   test('positive control — a LOCAL postgres URL is not a finding', () => {
-    // Every developer's `supabase start` uses postgres:postgres@127.0.0.1:54322,
+    // Every developer's `supabase start` uses postgres:postgres@127.0.0.1:24322,
     // it is documented in the README, and it authenticates against a container on
     // the machine running it. Firing on it would red the repository on every run.
     withScratch((root) => {

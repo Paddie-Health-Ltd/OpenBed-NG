@@ -74,4 +74,4 @@ export const PLANT_AWS_KEY = `AK${'IA'}IOSFODNN7EXAMPLE`;
 export const PLANT_REMOTE_PG_URL = `postgres${'ql'}://admin:hunter2@db.prod.example.com:5432/app`;
 
 /** A postgres URL pointing at the LOCAL stack. Not a secret; used as a positive control. */
-export const LOCAL_PG_URL = 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
+export const LOCAL_PG_URL = 'postgresql://postgres:postgres@127.0.0.1:24322/postgres';

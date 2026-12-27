@@ -159,7 +159,7 @@ PATTERNS=(
 )
 
 # A CREDENTIAL POINTING AT THE LOCAL STACK IS NOT A SECRET. Every developer's
-# `supabase start` uses the same published local password on 127.0.0.1:54322, it
+# `supabase start` uses the same published local password on 127.0.0.1:24322, it
 # is in the README, and it authenticates against a container on the machine
 # running it. A guard that reds on its own repository every run is a guard someone
 # switches off within a week, so a match is judged LOCAL and dropped -- but only
