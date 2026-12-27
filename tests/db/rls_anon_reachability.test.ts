@@ -121,13 +121,15 @@ describe('anon reachability of the app schema', () => {
     // hand-picked control would have reddened for a reason unrelated to the defect.
     // It is required to be neither subject role, or the control and the subject
     // would be the same call.
+    // openbed_backup (032) is left out by name: it sorts first, and a role one of our own
+    // migrations grants would make this control depend on that migration.
     const [row] = await sql()<
       { anon: boolean; authenticated: boolean; control_role: string | null; control_holds: boolean | null }[]
     >`
       with control as (
         select r.rolname
           from pg_roles r
-         where r.rolname not in ('anon', 'authenticated')
+         where r.rolname not in ('anon', 'authenticated', 'openbed_backup')
            and has_schema_privilege(r.rolname, 'app', 'USAGE')
            and not has_schema_privilege(r.rolname, 'app', 'CREATE')
          order by r.rolname

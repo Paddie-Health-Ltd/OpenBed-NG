@@ -236,6 +236,8 @@ describe('migration 029 round trip', () => {
     expect(LATER, 'the set of migrations above 029 changed: this file reverses them first, and its own state expectations must be re-read').toEqual([
       '030_truncate_guard_audit_tables.sql',
       '031_facility_address.sql',
+      // 032 (R-2026-09-30-221 GT) adds a role, its grants and a policy on 029's table; its down removes all three.
+      '032_backup_role.sql',
     ]);
     for (const sig of Object.keys(FUNCTIONS)) expect(bodies026[sig], `${sig} is the same in both states`).not.toBe(bodies029[sig]);
     const s = await inTx(state);

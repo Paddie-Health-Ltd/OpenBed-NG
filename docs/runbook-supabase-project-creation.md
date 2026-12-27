@@ -1020,11 +1020,14 @@ Restated 2026-09-14: until then this read `exactly 13 migration(s) pending.`, an
 migration 014 made that wrong.
 
 - **The hosted project today** holds 001 through 031 (see step 7), and the
-  repository ends at 031. Every file up to and including
+  repository ends at 032. Every file up to and including
   `031_facility_address.sql` must read `already applied`;
-  there must be no `WOULD APPLY` line; and the dry
+  there must be exactly one `WOULD APPLY` line, naming `032_backup_role.sql`; and the dry
   run must end
-  `0 migration(s) pending.` A migration added after this one is applied by the fences below, in the order step 5 gives them.
+  `1 migration(s) pending.` Apply it by the fences under "032's apply" below, which are written out in full.
+- **Restated 2026-12-27 (R-2026-09-30-223 GV), in the change that ADDS 032.** Until then
+  this expected no `WOULD APPLY` line and `0 migration(s) pending.`, which was right
+  from 031's hosted apply while the repository also ended at 031.
 - **Restated 2026-10-08 (R-2026-09-30-215 GN), in the change that records 031's
   hosted apply.** Until then this expected 001 through 030, exactly one `WOULD APPLY`
   line naming `031_facility_address.sql`, and `1 migration(s) pending.` The
@@ -1152,10 +1155,14 @@ migration 014 made that wrong.
   `3 migration(s) pending.` The founder's run printed exactly those three, in
   that order, and applied them. Left as it was, the expectation would now read
   wrong on a correct run, which is the failure this section is about.
-- **Any `WOULD APPLY` line AT ALL, or any count other than
-  `0 migration(s) pending.`: stop and report.** Another file pending means
+- **Any `WOULD APPLY` line OTHER than the one named above, or any count other than
+  `1 migration(s) pending.`: stop and report.** Another file pending means
   either a migration reached the repository after the list was last restated, or
   hosted is not where this document says it is.
+  - *Restated 2026-12-27 (R-2026-09-30-223 GV), in the change that adds 032. Until then
+    this bullet read "Any `WOULD APPLY` line AT ALL, or any count other than
+    `0 migration(s) pending.`", which was right from 031's hosted apply until this
+    change.*
   - *Restated 2026-10-08 (R-2026-09-30-215 GN), in the change that records 031's
     hosted apply. Until then this bullet read "Any `WOULD APPLY` line OTHER than the one
     named above, or any count other than `1 migration(s) pending.`", which was right from
@@ -2896,14 +2903,199 @@ apply: it is, on 2026-10-08 (R-2026-09-30-215 GN).
 
 - [x] On 2026-10-08, 031 applied, hosted order (a) to (d), from the founder's deploy checkout at `0e287fc2173767645a68f8ab541a56f1e16feb9e` (#131's merge). The readings are the founder's, relayed by Cowork (R-2026-09-30-215 GN), who read each fence before the next. **Which readings were tail-only or verdict-only is stated here so that nothing is claimed read that was not.** **(a)** The public dashboard, deployment `77d017ae`; `readback_pages.sh` read PASS on both hosts, with the stamp reading `0e287fc` and the page bundle `index-XrL_-ReK.js` on openbed.ng. **(b)** Fence 1: the founder pasted the tail only, `WOULD APPLY : 031_facility_address.sql` and "1 migration(s) pending."; the count of one with that line excludes anything else pending, and the `already applied` lines above it were not pasted, so they are not claimed as read. Fence 2: `FINGERPRINT beds.json=1/3:cff5b7d39bc7,facility_public=1:ab5561004c76,ward_public=3:657f2cc6f0d7,lga_rollup=0:d41d8cd98f00`: one facility, three wards, the first fingerprint taken against a LISTED facility. Fence 3: the founder pasted the tail only, "Migrations complete (1 applied this run)."; nothing above it is claimed read. **Fence 4: PASS, and a REAL comparison, the first this procedure has made against a listed facility**. It was reported as the verdict `PASS`; the four parts' own lines were not relayed to me. Cowork confirmed that no ward published between the two readings (the ward's `updated_at` unchanged), so `readback_public_output.sh`'s caveat, "valid only while no ward can publish", did not bite on this run; **it will not hold for an apply made while wards publish, and that needs a design of its own** (a TRIGGER row records it, below). Fence 5: the founder pasted the tail only, "0 migration(s) pending."; the zero count excludes any `WOULD APPLY` line, and the thirty-one `already applied` lines above it were not pasted, so they are not claimed as read. Fence 6: PASS, reported with `public.operator_create_facility` (the 8-argument signature) and `public.operator_edit_facility` (the 9-argument signature) each `EXECUTE: authenticated`, and the two old signatures absent; no per-line count was relayed. The one reading of what 031 created: `operator_create_facility|8`, `operator_edit_facility|9`, `app.facility`, `public.facility_public`, as expected. Cowork saw `/beds.json` carry `facility_extras` (an empty array) at 16:38Z, served 200 (Cowork's observation, relayed). **(c)** The admin app, deployment `321ba566`, run straight after (b) with no admin write between; `readback_admin.sh` read PASS, with the stamp reading `0e287fc` and the bundle `index-DRNhqP_c.js`. **(d)** Facility one's street address was entered in the admin app; Cowork saw it on openbed.ng at 20:43Z (Cowork's observation, relayed).
 
+### 032's apply — the backup role (R-2026-09-30-221 GT, R-2026-09-30-223 GV)
+
+**Not yet run.** The founder runs it after the pull request that adds 032 merges, **one
+step at a time, and Cowork reads each result before the next.** Every command is written
+out here, so nothing has to be fetched from "020's apply". No app and no Worker is
+redeployed, before or after. Claude Code runs nothing hosted.
+
+**What 032 changes** (its header says why). It creates one role, `openbed_backup`, that can
+read eight tables of `app` and three identity sequences and can do nothing else, and one
+read policy for it on each of the two tables with row security. **The role cannot sign
+in:** 032 sets no password. The founder sets one, and allows the login, later, when the
+nightly job is ready. No table, function, row or public page changes, and wards can keep
+reporting throughout.
+
+**This is the first use on hosted of the public-output reading that allows for wards
+reporting** (R-2026-09-30-221 GT, D). Make no change in the admin app from ten minutes
+before step 3 until step 5 has passed.
+
+**1. Bring the deploy checkout to the merged commit.** Set `DEPLOY_TREE` to its path first.
+It prints one commit id. **It must be the merge commit of the pull request that adds 032;
+anything else: stop.** (Applying a migration needs no `npm ci`. The next DEPLOY does, in
+full.)
+
+```bash
+git -C "${DEPLOY_TREE:?set DEPLOY_TREE to the deploy checkout first}" fetch origin && git -C "$DEPLOY_TREE" checkout --detach origin/main
+cd "${DEPLOY_TREE:?set DEPLOY_TREE to the deploy checkout first}" && git rev-parse HEAD
+```
+
+**2. The dry run.** It changes nothing. **It must read:** thirty-one `already applied`
+lines, one `WOULD APPLY` line naming `032_backup_role.sql`, and the count the list at the
+top of this step states. **Anything else: stop and report.**
+
+```bash
+export PATH="/opt/homebrew/opt/libpq/bin:$PATH"; read -rs DATABASE_URL && export DATABASE_URL
+```
+
+Paste the line above on its own, and give it its value at its prompt. Then paste:
+
+```bash
+export PATH="/opt/homebrew/opt/libpq/bin:$PATH"
+bash scripts/run_migrations.sh --dry-run
+unset DATABASE_URL
+```
+
+**3. The before-reading.** It changes nothing. **It must end `RECORDED:`.** Keep the whole
+output: step 5 needs the command it prints on its last lines. `WAIT:` means wait as long as
+it says and run this step again. **`STOP:` or `ERROR:`: do not apply; report.**
+
+```bash
+export PATH="/opt/homebrew/opt/libpq/bin:$PATH"; read -rs DATABASE_URL && export DATABASE_URL
+```
+
+Paste the line above on its own, and give it its value at its prompt. Then paste:
+
+```bash
+export PATH="/opt/homebrew/opt/libpq/bin:$PATH"
+bash scripts/readback_public_output.sh https://openbed.ng
+unset DATABASE_URL
+```
+
+**4. The apply.** Only when 2 and 3 have both read as they must. It applies one file and
+must end by saying one was applied this run. **Any error: stop and report.** The file runs
+in one transaction, so an error leaves nothing half done. `BACKUP_ROLE_TOO_POWERFUL` means a
+role of this name already existed with more power than it should have.
+
+```bash
+export PATH="/opt/homebrew/opt/libpq/bin:$PATH"; read -rs DATABASE_URL && export DATABASE_URL
+```
+
+Paste the line above on its own, and give it its value at its prompt. Then paste:
+
+```bash
+export PATH="/opt/homebrew/opt/libpq/bin:$PATH"
+bash scripts/run_migrations.sh
+unset DATABASE_URL
+```
+
+**5. The after-reading.** Use the command that step 3 printed, with the fingerprint already
+in it, in place of the second line below.
+
+```bash
+export PATH="/opt/homebrew/opt/libpq/bin:$PATH"; read -rs DATABASE_URL && export DATABASE_URL
+```
+
+Paste the line above on its own, and give it its value at its prompt. Then paste:
+
+```bash
+export PATH="/opt/homebrew/opt/libpq/bin:$PATH"
+bash scripts/readback_public_output.sh https://openbed.ng 'PASTE-THE-FINGERPRINT-HERE'
+unset DATABASE_URL
+```
+
+- **`PASS:`** is what it must read. A `MOVED` line names a ward that reported in between;
+  record it with the run.
+- **`PASS (NO WARD COMPARED)` is NOT enough here** (R-2026-09-30-222 GU). It means every
+  public ward reported between the two readings. **Send it to Cowork, who reads the ward
+  rows on hosted, and run no further step until Cowork answers.**
+- **`WAIT:`** is not a verdict: wait as it says and run this step again.
+- **`STOP:`** Run nothing further, and paste the whole output back.
+
+**6. The second dry run.** **It must read:** thirty-two `already applied` lines, 001 through
+`032_backup_role.sql`, no `WOULD APPLY` line, and a last line saying nothing is pending.
+**Anything else: stop and report.**
+
+```bash
+export PATH="/opt/homebrew/opt/libpq/bin:$PATH"; read -rs DATABASE_URL && export DATABASE_URL
+```
+
+Paste the line above on its own, and give it its value at its prompt. Then paste:
+
+```bash
+export PATH="/opt/homebrew/opt/libpq/bin:$PATH"
+bash scripts/run_migrations.sh --dry-run
+unset DATABASE_URL
+```
+
+**7. Who can execute what.** **It must end `PASS:`,** and every line must read exactly as
+after 031's apply: 032 adds no function and changes no grant on one. **Anything else: stop
+and report.**
+
+```bash
+export PATH="/opt/homebrew/opt/libpq/bin:$PATH"; read -rs DATABASE_URL && export DATABASE_URL
+```
+
+Paste the line above on its own, and give it its value at its prompt. Then paste:
+
+```bash
+export PATH="/opt/homebrew/opt/libpq/bin:$PATH"
+bash scripts/readback_function_grants.sh
+unset DATABASE_URL
+```
+
+**8. What the role is, and everything it can reach.** It only reads. **It must print these
+fourteen lines and no others:**
+
+```
+openbed_backup login=false super=false inherit=false createrole=false createdb=false replication=false bypassrls=false limit=4 {default_transaction_read_only=on}
+SELECT app.audit_log
+SELECT app.audit_log_id_seq
+SELECT app.facility
+SELECT app.facility_agreement
+SELECT app.facility_ops
+SELECT app.facility_reporting_approval
+SELECT app.facility_reporting_approval_id_seq
+SELECT app.schema_migrations
+SELECT app.ward_status
+SELECT app.ward_status_event
+SELECT app.ward_status_event_id_seq
+facility_agreement openbed_backup_read PERMISSIVE SELECT {openbed_backup} true
+facility_reporting_approval openbed_backup_read PERMISSIVE SELECT {openbed_backup} true
+```
+
+```bash
+export PATH="/opt/homebrew/opt/libpq/bin:$PATH"; read -rs DATABASE_URL && export DATABASE_URL
+```
+
+Paste the line above on its own, and give it its value at its prompt. Then paste:
+
+```bash
+export PATH="/opt/homebrew/opt/libpq/bin:$PATH"
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -tAc "select concat_ws(' ', rolname, 'login='||rolcanlogin, 'super='||rolsuper, 'inherit='||rolinherit, 'createrole='||rolcreaterole, 'createdb='||rolcreatedb, 'replication='||rolreplication, 'bypassrls='||rolbypassrls, 'limit='||rolconnlimit, rolconfig::text) from pg_roles where rolname = 'openbed_backup'"
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -tAc "select p || ' ' || n.nspname || '.' || c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace, unnest(array['SELECT','INSERT','UPDATE','DELETE','TRUNCATE']) p where n.nspname not in ('pg_catalog','information_schema') and not (n.nspname ~ '^pg_(toast|temp)') and has_schema_privilege('openbed_backup', n.oid, 'USAGE') and case when c.relkind = 'S' then p in ('SELECT','UPDATE') and has_sequence_privilege('openbed_backup', c.oid, p) when c.relkind in ('r','p','v','m','f') then has_table_privilege('openbed_backup', c.oid, p) or (p in ('SELECT','INSERT','UPDATE') and has_any_column_privilege('openbed_backup', c.oid, p)) else false end order by 1"
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -tAc "select tablename || ' ' || policyname || ' ' || permissive || ' ' || cmd || ' ' || roles::text || ' ' || qual from pg_policies where schemaname = 'app' order by 1"
+unset DATABASE_URL
+```
+
+**One line more or one line fewer: stop and report.** Hosted has schemas the local stack
+does not. A line naming something outside `app` means Supabase lets every role read it; it
+is not 032's doing, and it still needs a ruling before the role is given a login.
+
+**Do NOT set a password or allow the login now.** That is a later founder step, after the
+nightly job is reviewed.
+
+**The down migration is not applied here on anyone's own authority.** It drops the role with
+its login and its password, and so stops the backup.
+
+**Afterwards, the same day:** the frozen boundary is recorded with `32`, in the pull request
+that records this apply. The nightly backup compares the hosted ledger with that record, so
+an apply without its record fails that night's backup.
+
 ### Expected output, including the one line that looks like a failure and is not
 
-**On the hosted project today** (001 through 031 applied, and so does the repository
-end), the dry run prints thirty-one `already applied` lines and:
+**On the hosted project today** (001 through 031 applied, and the repository ends at
+032), the dry run prints thirty-one `already applied` lines and:
 
 ```
-0 migration(s) pending.
+  WOULD APPLY     : 032_backup_role.sql   <- dry run
+1 migration(s) pending.
 ```
+
+*Restated 2026-12-27 (R-2026-09-30-223 GV), in the change that adds 032.* Until then this
+block showed thirty-one `already applied` lines, no WOULD APPLY line, and a count of
+zero -- right from 031's hosted apply while the repository ended at 031.
 
 *Restated 2026-10-08 (R-2026-09-30-215 GN), in the change that records 031's hosted
 apply.* Until then this block showed thirty `already applied` lines, one WOULD APPLY
@@ -3172,9 +3364,15 @@ Migrations complete (3 applied this run).   <- apply
 second is lower:
 
 ```
-31 migration(s) pending.          <- dry run
-Migrations complete (30 applied this run).   <- apply
+32 migration(s) pending.          <- dry run
+Migrations complete (31 applied this run).   <- apply
 ```
+
+*Restated 2026-12-27 (R-2026-09-30-223 GV), in the change that adds 032. This block
+read `31` and `30` -- right while the repository ended at 031. Observed on the local
+stack in this change: a fresh `supabase db reset` followed by the runner's dry run
+printed `32 migration(s) pending.`, and the apply printed `Migrations complete (31
+applied this run).`*
 
 *Restated 2026-10-08 (R-2026-09-30-214 GN), in the change that adds 031. This block
 read `30` and `29` -- right while the repository ended at 030. Observed on the local
@@ -3235,13 +3433,15 @@ so from that merge it named a count one lower than a correct virgin run prints. 
 not one of the hosted expectations the guard parses; it was found by reading the
 section for this restatement.*
 
-**Thirty is correct there. Nothing was skipped.** Migration 001 creates the `app`
+**Thirty-one is correct there. Nothing was skipped.** Migration 001 creates the `app`
 schema, the revoke wall and `app.schema_migrations` itself, so it cannot be
 recorded by a ledger that does not exist yet. The runner applies and ledgers it
 in a separate **bootstrap** step, and the apply loop then counts only what it
-applied itself -- 002 through 031, which is thirty. The dry run has no bootstrap
+applied itself -- 002 through 032, which is thirty-one. The dry run has no bootstrap
 branch: `is_applied` returns 0 while the ledger is absent, so it counts all
-thirty-one as pending. The two numbers are measuring different things.
+thirty-two as pending. The two numbers are measuring different things.
+*Restated 2026-12-27 (R-2026-09-30-223 GV), in the change that adds 032; until then this
+paragraph read thirty, 002 through 031, and thirty-one.*
 *Restated 2026-10-08 (R-2026-09-30-214 GN), in the change that adds 031; until then this
 paragraph read twenty-nine, 002 through 030, and thirty.*
 *Restated 2026-10-07 (R-2026-09-30-205 GE), in the change that adds 030; until then this
@@ -3261,11 +3461,14 @@ this paragraph read twenty-two, 002 through 023, and twenty-three.*
 count:**
 
 Expect the ledger query to return one row per forward migration file APPLIED TO
-THAT PROJECT. **On hosted today that is `31`, with `0 migration(s) pending.` from the
-dry run.** On 2026-10-08 the founder's second dry run after 031's apply ended with
+THAT PROJECT. **On hosted today that is `31`, with `1 migration(s) pending.` from the
+dry run.** The one pending is 032, in the repository and not yet applied. On 2026-10-08 the founder's second dry run after 031's apply ended with
 `0 migration(s) pending.`; the founder pasted that tail only, so the thirty-one
 `already applied` lines, 001 through 031, were not read, and the zero count is what
 excludes any `WOULD APPLY` line.
+*Restated 2026-12-27 (R-2026-09-30-223 GV), in the change that adds 032; until then it
+read `31` with `0 migration(s) pending.`, right from 031's hosted apply while the
+repository ended at 031.*
 *Restated 2026-10-08 (R-2026-09-30-215 GN), in the change that records 031's hosted
 apply; until then it read `30` with `1 migration(s) pending.`, 031 in the repository and
 not yet applied.*

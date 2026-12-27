@@ -275,10 +275,10 @@ describe('the runner refuses to report a count it did not obtain', () => {
       // 026_facility_reporter_and_checks.sql, which arrived together, 26 until
       // 027_scheduler_status.sql, 27 until 028_operator_scheduler_status.sql, 28 until
       // 029_facility_reporting_approval.sql, 29 until 030_truncate_guard_audit_tables.sql, 30
-      // until 031_facility_address.sql.
+      // until 031_facility_address.sql, 31 until 032_backup_role.sql.
       // Deriving it from the directory would compare the runner's file count
       // with the test's own file count, which agrees even when both are wrong.
-      '31 migration(s) pending.',
+      '32 migration(s) pending.',
     );
   });
 

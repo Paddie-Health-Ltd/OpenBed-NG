@@ -1,0 +1,341 @@
+{
+  "comment": "EVERY table and column of the app and public schemas, and whether the off-site backup carries it (R-2026-09-30-220 GS, -221 GT). tests/db/backup_role.test.ts holds this file to the live catalogue in both directions: a table or a column that is not listed here fails, and so does a listed one that is gone. It also holds the role openbed_backup (migration 032) to it: what the role can read is exactly the backed_up tables and the sequences below. So a new table or column is a DECISION, made here, before it can merge.",
+  "classes": {
+    "backed_up": "Read by openbed_backup and carried off-site. It cannot be recreated.",
+    "rebuilt": "Not carried. Triggers or jobs rebuild it from the backed-up tables.",
+    "excluded_personal": "Not carried. It holds a person's contact details.",
+    "excluded_sign_in": "Not carried. It has no meaning without the auth schema, which is never backed up.",
+    "excluded_empty": "Not carried, because nothing writes it. THE TRIGGER: the first database function that writes to one fails the test, and its class is decided again before that function merges."
+  },
+  "column_kinds": {
+    "plain": "A typed or checked value: an id, a time, a count, an enum.",
+    "public": "Text that is published on the public page on purpose.",
+    "public_phone": "The facility's own published number. The one column where a telephone number is expected, so a scan for personal data skips it and no other.",
+    "session_id": "The id of a sign-in session: a pseudonym. It leads to an address and a browser only through the auth schema of the same database, which is never backed up. The backup holds NO CONTACT DETAILS OR SIGN-IN ADDRESSES, and pseudonymous session ids only; it is not free of personal data and must not be called so.",
+    "free_text": "Text a person or a client typed. No function asks for a name here, and nothing can prove that none was typed.",
+    "json": "The audit log's values: field names and closed values, by the functions that write them."
+  },
+  "tables": {
+    "app.alert": {
+      "class": "excluded_empty",
+      "why": "Nothing writes it in v1.",
+      "columns": [
+        "id",
+        "ward_status_id",
+        "cause",
+        "episode_start",
+        "state",
+        "suppressed_reason",
+        "created_at"
+      ]
+    },
+    "app.audit_log": {
+      "class": "backed_up",
+      "why": "The append-only record of changes.",
+      "columns": {
+        "id": "plain",
+        "facility_id": "plain",
+        "ward_category": "plain",
+        "action": "plain",
+        "old_value": "json",
+        "new_value": "json",
+        "version": "plain",
+        "occurred_at": "plain",
+        "session_id": "session_id"
+      }
+    },
+    "app.challenge": {
+      "class": "excluded_empty",
+      "why": "Nothing writes it in v1.",
+      "columns": [
+        "id",
+        "ward_status_id",
+        "raised_at",
+        "resolved_at",
+        "admin_note"
+      ]
+    },
+    "app.device": {
+      "class": "excluded_empty",
+      "why": "Nothing writes it in v1.",
+      "columns": [
+        "id",
+        "ward_account_id",
+        "token_hash",
+        "bound_at",
+        "last_seen_at",
+        "revoked_at"
+      ]
+    },
+    "app.facility": {
+      "class": "backed_up",
+      "why": "The register of facilities; entered by hand and nowhere else.",
+      "columns": {
+        "id": "plain",
+        "name": "public",
+        "lga": "public",
+        "state": "public",
+        "lat": "plain",
+        "lng": "plain",
+        "public_phone_e164": "public_phone",
+        "quiet_mode": "plain",
+        "is_active": "plain",
+        "created_at": "plain",
+        "updated_at": "plain",
+        "listed_at": "plain",
+        "version": "plain",
+        "hefamaa_reg_no": "free_text",
+        "address": "public"
+      }
+    },
+    "app.facility_agreement": {
+      "class": "backed_up",
+      "why": "The acceptance record.",
+      "columns": {
+        "facility_id": "plain",
+        "accepted_on": "plain",
+        "version": "free_text",
+        "signatory_role": "free_text",
+        "recorded_at": "plain",
+        "recorded_session": "session_id",
+        "withdrawn_on": "plain"
+      }
+    },
+    "app.facility_contact": {
+      "class": "excluded_personal",
+      "why": "A named person's contact details. Re-entered by hand after a restore, never copied off-site.",
+      "columns": [
+        "id",
+        "facility_id",
+        "full_name",
+        "job_title",
+        "email",
+        "mobile_e164",
+        "sms_opt_in_at",
+        "unreachable_since",
+        "created_at",
+        "updated_at",
+        "version"
+      ]
+    },
+    "app.facility_ops": {
+      "class": "backed_up",
+      "why": "The duty flags as last reported.",
+      "columns": {
+        "facility_id": "plain",
+        "anaesthetist": "plain",
+        "obstetrician": "plain",
+        "paediatrician": "plain",
+        "updated_at": "plain",
+        "created_at": "plain"
+      }
+    },
+    "app.facility_reporting_approval": {
+      "class": "backed_up",
+      "why": "The append-only history of the approved reporting model.",
+      "columns": {
+        "id": "plain",
+        "facility_id": "plain",
+        "model": "plain",
+        "approved_on": "plain",
+        "agreement_version": "free_text",
+        "approved_by_role": "free_text",
+        "recorded_at": "plain",
+        "recorded_session": "session_id"
+      }
+    },
+    "app.invite": {
+      "class": "excluded_sign_in",
+      "why": "Provisioning state for a sign-in; it has no meaning without app.ward_account.",
+      "columns": [
+        "id",
+        "facility_id",
+        "ward_category",
+        "role",
+        "invited_at",
+        "accepted_at"
+      ]
+    },
+    "app.notification_outbox": {
+      "class": "excluded_empty",
+      "why": "Nothing writes it in v1.",
+      "columns": [
+        "id",
+        "alert_id",
+        "recipient_contact_id",
+        "channel",
+        "state",
+        "attempts",
+        "next_attempt_at",
+        "last_error",
+        "dispatched_at",
+        "delivered_at",
+        "acked_at",
+        "ack_token_hash",
+        "created_at"
+      ]
+    },
+    "app.referral": {
+      "class": "excluded_empty",
+      "why": "Nothing writes it in v1.",
+      "columns": [
+        "id",
+        "referrer_facility_id",
+        "referrer_category",
+        "receiving_facility_id",
+        "receiving_category",
+        "state",
+        "refusal_reason",
+        "portal_viewed_at",
+        "arrived_at",
+        "ward_reply",
+        "ward_replied_at",
+        "created_at",
+        "updated_at"
+      ]
+    },
+    "app.schema_migrations": {
+      "class": "backed_up",
+      "why": "The ledger: which migrations the data belongs to.",
+      "columns": {
+        "filename": "plain",
+        "applied_at": "plain"
+      }
+    },
+    "app.system_heartbeat": {
+      "class": "rebuilt",
+      "why": "Its one row is created by its migration and refreshed by the snapshot job.",
+      "columns": [
+        "id",
+        "last_sweep_at",
+        "updated_at",
+        "last_snapshot_at"
+      ]
+    },
+    "app.ward_account": {
+      "class": "excluded_sign_in",
+      "why": "Tied to a sign-in in the auth schema, which is not backed up. Wards are provisioned again after a restore.",
+      "columns": [
+        "id",
+        "facility_id",
+        "ward_category",
+        "role",
+        "is_active",
+        "deactivated_at",
+        "created_at",
+        "login_erased_at"
+      ]
+    },
+    "app.ward_alert_state": {
+      "class": "excluded_empty",
+      "why": "Nothing writes it in v1.",
+      "columns": [
+        "ward_status_id",
+        "cause",
+        "episode_start",
+        "last_alert_at",
+        "alert_count",
+        "suppressed_count",
+        "acked_at",
+        "updated_at"
+      ]
+    },
+    "app.ward_status": {
+      "class": "backed_up",
+      "why": "Each ward's current report.",
+      "columns": {
+        "id": "plain",
+        "facility_id": "plain",
+        "category": "plain",
+        "offering": "plain",
+        "bed_count": "plain",
+        "accepting": "plain",
+        "state": "plain",
+        "source": "plain",
+        "monitoring_state": "plain",
+        "version": "plain",
+        "updated_at": "plain",
+        "created_at": "plain"
+      }
+    },
+    "app.ward_status_event": {
+      "class": "backed_up",
+      "why": "The append-only history of reports.",
+      "columns": {
+        "id": "plain",
+        "ward_status_id": "plain",
+        "facility_id": "plain",
+        "category": "plain",
+        "offering": "plain",
+        "bed_count": "plain",
+        "accepting": "plain",
+        "state": "plain",
+        "source": "plain",
+        "reason_code": "plain",
+        "admin_note": "free_text",
+        "version": "plain",
+        "client_mutation_id": "free_text",
+        "composed_at": "plain",
+        "created_at": "plain"
+      }
+    },
+    "public.facility_public": {
+      "class": "rebuilt",
+      "why": "app.project_facility() rebuilds it as the rows of app.facility load.",
+      "columns": [
+        "facility_id",
+        "name",
+        "lga",
+        "state",
+        "lat",
+        "lng",
+        "public_phone_e164",
+        "updated_at",
+        "address"
+      ]
+    },
+    "public.lga_rollup": {
+      "class": "rebuilt",
+      "why": "The job openbed_refresh_lga_rollup recomputes it.",
+      "columns": [
+        "state",
+        "lga",
+        "category",
+        "facility_count",
+        "total_beds",
+        "updated_at"
+      ]
+    },
+    "public.snapshot_current": {
+      "class": "rebuilt",
+      "why": "The job openbed_regenerate_snapshot regenerates it.",
+      "columns": [
+        "v",
+        "generated_at",
+        "payload"
+      ]
+    },
+    "public.ward_public": {
+      "class": "rebuilt",
+      "why": "app.project_facility(), run by the trigger on app.ward_status, rebuilds it as those rows load.",
+      "columns": [
+        "facility_id",
+        "category",
+        "offering",
+        "bed_count",
+        "accepting_effective",
+        "gated_by",
+        "state",
+        "source",
+        "monitoring_state",
+        "updated_at"
+      ]
+    }
+  },
+  "sequences": {
+    "app.audit_log_id_seq": "app.audit_log",
+    "app.facility_reporting_approval_id_seq": "app.facility_reporting_approval",
+    "app.ward_status_event_id_seq": "app.ward_status_event"
+  },
+  "why_sequences": "pg_dump writes each identity sequence's position with its table, and fails without SELECT on it: permission denied for sequence audit_log_id_seq, observed 2026-12-26."
+}

@@ -90,8 +90,11 @@ import { bashFences, isGoverned, loadRunbooks, PSQL_SCRIPTS } from './_fences.js
  * 46 -> 47 on 2026-10-07 (R-2026-09-30-205 GE): "030's apply" adds one block that calls psql -- the
  * one reading of what 030 created, the count of ENABLE ALWAYS triggers on each of the two tables --
  * carrying step P's PATH line. Its connection line calls no psql and moves nothing.
+ * 48 -> 55 on 2026-12-27 (R-2026-09-30-223 GV): "032's apply" writes its steps out in full instead of pointing at
+ * 020's, so it adds seven blocks that need psql -- two dry runs, two public-output readings, the
+ * apply, the grants read-back and the reading of the role -- each carrying step P's PATH line.
  */
-const GOVERNED_TODAY = 48;
+const GOVERNED_TODAY = 55;
 
 /**
  * THE READER MOVED (R-2026-09-29-165, EO-1 a). RUNBOOKS, bashFences(), PSQL_SCRIPTS and
