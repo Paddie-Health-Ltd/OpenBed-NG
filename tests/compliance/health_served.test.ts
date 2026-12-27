@@ -47,6 +47,7 @@ const FRESH = {
   generated_at: '2026-09-30T03:59:30.000+00:00',
   last_snapshot_at: '2026-09-30T03:59:30.000+00:00',
   jobs: [{ name: SNAPSHOT_JOB, active: true, last_status: 'succeeded', last_start_time: '2026-09-30T03:59:00.000+00:00' }],
+  session_job_state: 'RUNNING',
 };
 
 /** Cloudflare's Cache API rule that matters here: put throws for any non-GET key. */

@@ -46,6 +46,7 @@ _Added by R-2026-09-29-171 (EU-4), the last item of the `scripts/` survey. One r
 | lint_public_table_rls.sh | A table put in public must ENABLE and FORCE row level security, same migration. | `tests/compliance/lint_public_table_rls.test.ts` | yes | probed | 15 / 1 | OK |
 | lint_sql_no_bare_not_duty_flag.sh | No bare NOT and no negated equality on a three-state duty flag. | `tests/compliance/lint_sql_bare_not_duty_flag.test.ts` | yes | probed | 6 / 1 | OK |
 | lint_sql_quoted_in_prose.sh | Prose SQL comparing to an unquoted YES, NO or UNKNOWN is caught; readers copy it. | `tests/compliance/lint_sql_quoted_in_prose.test.ts` | yes | probed | 9 / 0 | OK |
+| local_url_guard.sh | One local-only test for the scripts that must never touch a hosted database. | via seed.sh, neuter.sh: `tests/compliance/seed_local_only.test.ts`, `tests/compliance/neuter.test.ts` | yes | probed | 4 / 0 | OK |
 | neuter.sh | The tracked neuter harness: plant, run the named tests, restore; an untracked one lied. | `tests/compliance/neuter.test.ts` | yes | probed | 10 / 2 | OK |
 | neuter_plant.mjs | neuter.sh's plant half; a plant that does not land is fatal. | `tests/compliance/neuter.test.ts` | yes | probed | 13 / 0 | OK |
 | pr_evidence.mjs | The PR evidence block, only from one CI run's artefacts, bound to the tested merge. | `tests/compliance/pr_evidence.test.ts` | yes | probed | 48 / 0 | OK |
@@ -67,7 +68,7 @@ _Added by R-2026-09-29-171 (EU-4), the last item of the `scripts/` survey. One r
 | run_e2e.sh | The golden path in two phases: generate, which may be red, then the ratchet gates. | `tests/compliance/deploy_guards.test.ts` | yes | probed | 2 / 0 | OK |
 | run_migrations.sh | Apply migrations in order, each file atomically, skipping those already in the ledger. | `tests/db/migration_runner_atomicity.test.ts`, `tests/db/migration_runner_connection_failure.test.ts`, `tests/compliance/run_migrations_guards.test.ts` | yes | probed | 4 / 3 | OK |
 | scan_bundle_credentials.mjs | The bundle guard's matching half: parsed, so documentation of the hazard never fires. | `tests/compliance/bundle_guards.test.ts` | yes | probed | 6 / 1 | OK |
-| seed.sh | Load the synthetic seed, and refuse any database that is not obviously local. | `tests/compliance/seed_local_only.test.ts` | yes | probed | 5 / 3 | OK |
+| seed.sh | Load the synthetic seed, and refuse any database that is not obviously local. | `tests/compliance/seed_local_only.test.ts` | yes | probed | 1 / 3 | OK |
 | stamp_build.mjs | Write the commit into the build, so what is deployed is fetched, not remembered. | `tests/compliance/build_stamp.test.ts` | yes | probed | 4 / 2 | OK |
 
 **The charter reads 0 FINDING rows** (R-2026-09-29-172, EV-2). It read two when it landed, in R-2026-09-29-171, and the merge letter ruled on both by fixing them in the same pull request, with no register row for either:

@@ -141,6 +141,8 @@
     "JOB_MISSING_LEAD": "A scheduled job is missing:",
     "JOB_INACTIVE_LEAD": "A scheduled job is switched off:",
     "JOB_FAILED_LEAD": "A scheduled job's last run did not succeed:",
+    "JOB_STOPPED_LEAD": "A scheduled job has not succeeded in its last three runs:",
+    "SESSION_JOB_EFFECT": "Sign-ins may stay open longer than they should.",
     "SCHEDULER_ACTION": "Follow the sensor runbook, section 2.",
     "SIGN_OUT": "Sign out",
     "AGREEMENT_NEEDS_CONTACT": "The agreement can be recorded once the contact can be read. Reload the page.",

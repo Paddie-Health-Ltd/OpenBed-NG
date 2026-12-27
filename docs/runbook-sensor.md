@@ -35,23 +35,28 @@ The sensor exists so that something OUTSIDE both Supabase and Cloudflare tells t
 **`/api/health` is the endpoint.** It is a Pages Function on the public site. It reads one
 function, `public.health_probe()`, as `service_role`, and answers:
 
-- **200** with `openbed-ok` in the body, when the newest snapshot is young and its scheduled job
-  is present and switched on;
+- **200** with `openbed-ok` in the body, when the newest snapshot is young, its scheduled job
+  is present and switched on, and the second watched job is running;
 - **503** with `openbed-fail` in the body and the reasons listed, otherwise.
 
-**Its four reasons, and what each means:**
+**Its five reasons, and what each means:**
 
 | Reason | Means | Threshold |
 |---|---|---|
 | `snapshot_stale` | The newest snapshot is old, or there is none, or its timestamp is in the future | 3 minutes, the same threshold the public banner uses; a timestamp more than 5 seconds ahead of the database's clock counts as stale |
 | `job_absent` | No pg_cron job named `openbed_regenerate_snapshot` | none |
 | `job_inactive` | That job exists and is switched off | none |
+| `background_job` | A second scheduled job is missing, switched off, or has not succeeded in its last three runs. The answer does not say which job: it is public, and System status in the admin app names it | three runs in a row, 16 minutes, for a job that fails or does not run; none for one that is missing or switched off |
 | `probe_failed` | The probe did not produce a usable answer: an error, a timeout (5 seconds), a refusal, a missing key, or a body of the wrong shape | none |
 
 A failed LAST RUN is deliberately not a reason: one transient failure would alarm while the public
 page shows no banner. A job that keeps failing stops new snapshots, the age passes the
 threshold, and `snapshot_stale` catches it. The admin app's System status shows a failed last
-run as its own line, so the operator sees it there.
+run as its own line, so the operator sees it there. The second watched job runs every five
+minutes, so for it one or two failed runs in a row are not a reason and not a line; three are both.
+
+*Restated 2026-12-27 (R-2026-09-30-228 HA): until 033 there were four reasons, and `background_job`
+was not one. It appears on hosted once 033 is applied and the dashboard is redeployed.*
 
 The answer is cached at the edge for 30 seconds, both 200 and 503, so a change in the database
 shows on `/api/health` within about 30 seconds.
@@ -120,20 +125,27 @@ that matches.
   Function is not deployed. **A spent pool never reads `probe_failed`:** a spent pool means the
   Function was never reached. If the pool is spent, the alert is the sensor working, and the fix is
   the plan, not the database.
-- **`snapshot_stale`.** Open the admin app's System status and read the two ages and the five jobs. If
+- **`snapshot_stale`.** Open the admin app's System status and read the two ages and the jobs. If
   every job reads Running and the snapshot is old, the snapshot job is failing: its row on System status
   shows its last run, and the probe read below shows the same as `last_status`. Stop and report.
 - **`job_inactive` or `job_absent`.** Run the jobs read, below. A job that reads `f` is switched off:
   someone did it, or a drill was left unrestored. If it is `openbed_regenerate_snapshot`, restore it by
   section 3's steps 4 and 5. If it is any other job, stop and report: the restore fence switches on the
   snapshot job only. A job that is missing is a defect: stop and report.
+- **`background_job`.** Open the admin app's System status. Its caution line names the job and says
+  whether it is missing, switched off or stopped. The public page and wards' reports are not
+  affected. What stops is the ending of old sign-ins, so a sign-in may stay open longer than 24
+  hours. Run the jobs read, below, send Cowork its output and a screenshot of the caution line, and
+  switch nothing on by hand: the restore fence in section 3 is for the snapshot job only.
 - **`probe_failed`.** First whether Supabase is up (its status page and the dashboard), then whether the
   Pages Function holds its `service_role` key: a rotated or removed key reads here, because the probe
-  is refused. Do not paste the key anywhere. Redeploy from the runbook that deploys Pages if the key was
+  is refused. Do not paste the key anywhere. A dashboard
+  deployed before 033 was applied reads this too. Redeploy from the runbook that deploys Pages if the key was
   changed.
 
 **The probe, read as `service_role`.** This is exactly what the Function reads. It prints `SET`,
-then one line of JSON: `server_now`, `generated_at`, `last_snapshot_at` and the five jobs.
+then one line of JSON: `server_now`, `generated_at`, `last_snapshot_at`, the jobs and `session_job_state`
+(from 033's apply).
 
 ```bash
 export PATH="/opt/homebrew/opt/libpq/bin:$PATH"; read -rs DATABASE_URL && export DATABASE_URL
@@ -149,7 +161,7 @@ unset DATABASE_URL
 
 Read `generated_at` against `server_now`: the difference is the snapshot's age on the database's clock.
 
-**The jobs read.** Which of the five `openbed_` jobs are switched on.
+**The jobs read.** Which of the `openbed_` jobs are switched on.
 
 ```bash
 export PATH="/opt/homebrew/opt/libpq/bin:$PATH"; read -rs DATABASE_URL && export DATABASE_URL
@@ -163,7 +175,7 @@ psql "$DATABASE_URL" -Atc "select jobname, active from cron.job where starts_wit
 unset DATABASE_URL
 ```
 
-Five rows are expected on hosted. `t` is switched on and `f` is switched off.
+Six rows are expected on hosted from 033's apply, and five before it. `t` is switched on and `f` is switched off.
 
 **What to tell wards, and when.** While the snapshot is stale the public page already says so, so
 visitors are not misled. Wards keep reporting as normal: the server stores each report it accepts, and the

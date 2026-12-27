@@ -13,7 +13,7 @@ import { parseSchedulerStatus } from '../../apps/admin/src/parse.js';
  *
  * WHAT IS ASSERTED, and each plant's neuter (the line it changes, so a PLANT's red is the
  * behaviour changing and not the bytes):
- *   - a healthy status shows the two ages, five job rows and NO caution line;
+ *   - a healthy status shows the two ages, six job rows and NO caution line;
  *   - a STALE snapshot shows the Notice, and its displayed age is the snapshotAge of the
  *     database's own two timestamps. Neuters: statusSection's `snapshot_stale` arm removed
  *     (no Notice); snapshotAge(...) replaced by a literal 3 in ageLine (the age reads 3);
@@ -41,7 +41,7 @@ const F = ADMIN_LABELS.fixed;
 const FAC_A = '0a000000-0000-4000-8000-0000000000aa';
 const FAC_B = '0a000000-0000-4000-8000-0000000000bb';
 
-const JOB_NAMES = ['openbed_check_withdrawn_facility_accounts', 'openbed_erase_lapsed_ward_logins', 'openbed_prune_ended_auth_sessions', 'openbed_refresh_lga_rollup', SNAPSHOT_JOB];
+const JOB_NAMES = ['openbed_check_withdrawn_facility_accounts', 'openbed_end_overdue_auth_sessions', 'openbed_erase_lapsed_ward_logins', 'openbed_prune_ended_auth_sessions', 'openbed_refresh_lga_rollup', SNAPSHOT_JOB];
 const RUN_AT = '2026-09-24T11:59:00.000Z';
 
 const secondsBefore = (s: number): string => new Date(Date.parse(SERVER_NOW) - s * 1000).toISOString();
@@ -58,6 +58,7 @@ interface Status {
   generated_at: string | null;
   last_snapshot_at: string | null;
   jobs: Job[];
+  session_job_state: string;
 }
 
 function healthy(over: Partial<Status> = {}): Status {
@@ -66,6 +67,7 @@ function healthy(over: Partial<Status> = {}): Status {
     generated_at: secondsBefore(30),
     last_snapshot_at: secondsBefore(30),
     jobs: JOB_NAMES.map((name) => ({ name, active: true, schedule: '* * * * *', last_status: 'succeeded', last_start_time: RUN_AT })),
+    session_job_state: 'RUNNING',
     ...over,
   };
 }
@@ -169,7 +171,7 @@ afterEach(() => {
 });
 
 describe('the System status section, healthy', () => {
-  test('real healthy status is accepted — two ages, five job rows in the server\'s order, no caution line', async () => {
+  test('real healthy status is accepted — two ages, six job rows in the server\'s order, no caution line', async () => {
     await renderAt(server());
     expect(section().querySelector('h2')?.textContent).toBe(W.SYSTEM_STATUS_HEADING);
     expect(cautions(), cautions().join(' | ')).toEqual([]);
@@ -272,6 +274,31 @@ describe('the jobs', () => {
   });
 });
 
+describe('the session job (033; R-2026-09-30-221 GT B, C): named here, and only here', () => {
+  const JOB = 'openbed_end_overdue_auth_sessions';
+  const line = (lead: string): string => `${lead} ${JOB}. ${W.SESSION_JOB_EFFECT} ${W.SCHEDULER_ACTION}`;
+
+  test.each<[string, string, Partial<Job>]>([
+    ['STOPPED', W.JOB_STOPPED_LEAD, { last_status: 'failed' }],
+    ['INACTIVE', W.JOB_INACTIVE_LEAD, { active: false }],
+    ['a word this page does not know', W.JOB_STOPPED_LEAD, {}],
+  ])('plant — %s shows ONE line, naming the job', async (state, lead, over) => {
+    await renderAt(server({ status: healthy({ session_job_state: state, jobs: withJob(JOB, over) }) }));
+    expect(cautions(), cautions().join(' | ')).toEqual([line(lead)]);
+  });
+
+  test('plant — ABSENT shows the missing-job line, naming it', async () => {
+    await renderAt(server({ status: healthy({ session_job_state: 'ABSENT', jobs: healthy().jobs.filter((j) => j.name !== JOB) }) }));
+    expect(cautions()).toEqual([line(W.JOB_MISSING_LEAD)]);
+  });
+
+  test('one failed run is not a caution while the state is RUNNING, and its row still shows it', async () => {
+    await renderAt(server({ status: healthy({ jobs: withJob(JOB, { last_status: 'failed' }) }) }));
+    expect(cautions()).toEqual([]);
+    expect(jobRows().find((r) => r.startsWith(`${JOB}:`))).toContain('failed');
+  });
+});
+
 describe('the two loads fail on their own', () => {
   test.each<[string, Route, string]>([
     ['a 500 the page does not recognise', () => json(500, { message: 'unexpected' }), F.UNRECOGNISED],
@@ -306,7 +333,7 @@ describe('the two loads fail on their own', () => {
     expect(document.querySelector('#app > p.notice-caution')?.textContent).toBe(sentence);
     expect(facilityCount()).toBe(0);
     expect(cautions()).toEqual([]);
-    expect(jobRows()).toHaveLength(5);
+    expect(jobRows()).toHaveLength(6);
   });
 
   test('Reload reloads BOTH: the register and the status are each read again', async () => {
@@ -322,11 +349,12 @@ describe('parseSchedulerStatus reads exactly the shape 027 returns', () => {
   const REAL = healthy();
   test('real status is accepted', () => {
     expect(parseSchedulerStatus(REAL)).toMatchObject({ serverNow: SERVER_NOW, jobs: expect.any(Array) });
-    expect(parseSchedulerStatus(REAL)?.jobs).toHaveLength(5);
+    expect(parseSchedulerStatus(REAL)?.jobs).toHaveLength(6);
   });
   test.each<[string, (s: Status) => unknown]>([
     ['a missing server_now', (s) => ({ ...s, server_now: undefined })],
     ['a numeric generated_at', (s) => ({ ...s, generated_at: 3 })],
+    ['a missing session_job_state: a database still at 032', (s) => ({ ...s, session_job_state: undefined })],
     ['a jobs value that is not an array', (s) => ({ ...s, jobs: {} })],
     ['a job with no active flag', (s) => ({ ...s, jobs: [{ ...s.jobs[0], active: undefined }] })],
     ['a job that is not an object', (s) => ({ ...s, jobs: [...s.jobs, 'x'] })],

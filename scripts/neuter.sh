@@ -26,6 +26,7 @@
 #   2  the harness could not produce a verdict: usage, a spec refusal, a plant
 #      that did not land, zero tests selected, an APPLY that failed, a PROBE
 #      that did not move on the plant or did not return on the restore.
+#      Also a DATABASE_URL that is not local, refused before anything is planted.
 #
 # HARD FAILURES ABORT THE WHOLE RUN. A trap restores the target file from its
 # backup on any exit, so an abort never leaves a tracked file planted.
@@ -56,6 +57,17 @@ VITEST="$ROOT/node_modules/.bin/vitest"
 
 export NEUTER_ROOT="$ROOT"
 export NEUTER_DB_URL="${DATABASE_URL:-postgresql://postgres:postgres@127.0.0.1:24322/postgres}"
+
+# LOCAL ONLY, BEFORE ANYTHING IS PLANTED (R-2026-09-30-228 HA). A neuter is a deliberate defect, and
+# APPLY can push it to whatever DATABASE_URL names; until 2026-12-27 a hosted address was taken as
+# given. The same test scripts/seed.sh uses. The four variables are removed because a hook's own psql
+# would otherwise take its host from them, whatever the URL says.
+#
+# NOT ASSERTED HERE, deliberately: what a hook does with an address of its own. APPLY and PROBE are
+# shell commands from the spec, and one that names another database is that spec's author's act.
+. "$HERE/local_url_guard.sh"
+require_local_url "$NEUTER_DB_URL" "a neuter plants a deliberate defect, and it must never reach a non-local database."
+unset PGHOST PGHOSTADDR PGSERVICE PGSERVICEFILE
 
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/openbed-neuter.XXXXXX")"
 TARGET=""

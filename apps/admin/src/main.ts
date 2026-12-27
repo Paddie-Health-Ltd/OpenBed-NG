@@ -382,10 +382,24 @@ function canList(f: Facility): boolean {
  * is switched off, or whose last finished run did not succeed, is this page's own line; the
  * alert deliberately does not raise a failed run (health.ts), the operator is told here.
  *
+ * THE SESSION JOB IS THE EXCEPTION (033; R-2026-09-30-221 GT B, C). The public alert says only
+ * background_job, so its name and its state are said HERE, from the database's own word, and in
+ * ONE line: one failed run of a five-minute job is not a caution (its row still shows it), three
+ * in a row are.
+ *
  * A FAILED LOAD is a caution line INSIDE this section, and never show(): that replaces the
  * whole app, and a status that cannot be read must not hide the register (nor the reverse:
  * a register that cannot be read leaves this section on the page).
  */
+const SESSION_JOB = 'openbed_end_overdue_auth_sessions';
+
+/** The line for each state the database can report; anything it does not name reads as stopped. */
+function sessionJobLead(state: string): string {
+  if (state === 'ABSENT') return W.JOB_MISSING_LEAD;
+  if (state === 'INACTIVE') return W.JOB_INACTIVE_LEAD;
+  return W.JOB_STOPPED_LEAD;
+}
+
 type StatusLoad = { readonly kind: 'ok'; readonly status: SchedulerStatus } | { readonly kind: 'failed'; readonly sentence: string };
 
 async function loadStatus(holder: SessionHolder): Promise<StatusLoad> {
@@ -420,14 +434,17 @@ function statusSection(load: StatusLoad, mark: FetchMark): HTMLElement {
   const decision = decideHealth({
     outcome: 'answered',
     status: 200,
-    body: { server_now: s.serverNow, generated_at: s.generatedAt, jobs: s.jobs.map((j) => ({ name: j.name, active: j.active, last_status: j.lastStatus, last_start_time: j.lastStartTime })) },
+    body: { server_now: s.serverNow, generated_at: s.generatedAt, jobs: s.jobs.map((j) => ({ name: j.name, active: j.active, last_status: j.lastStatus, last_start_time: j.lastStartTime })), session_job_state: s.sessionJobState },
   });
   for (const reason of decision.reasons) {
     if (reason === 'snapshot_stale') section.append(caution(W.STALE_NOTICE));
     else if (reason === 'job_absent') section.append(caution(`${W.JOB_MISSING_LEAD} ${SNAPSHOT_JOB}. ${W.SCHEDULER_ACTION}`));
     else if (reason === 'job_inactive') section.append(caution(`${W.JOB_INACTIVE_LEAD} ${SNAPSHOT_JOB}. ${W.SCHEDULER_ACTION}`));
+    else if (reason === 'background_job') section.append(caution(`${sessionJobLead(s.sessionJobState)} ${SESSION_JOB}. ${W.SESSION_JOB_EFFECT} ${W.SCHEDULER_ACTION}`));
   }
   for (const j of s.jobs) {
+    // The session job's one line is the decision's background_job, above.
+    if (j.name === SESSION_JOB) continue;
     // The snapshot job's switched-off line is the decision's job_inactive, above.
     if (!j.active && j.name !== SNAPSHOT_JOB) section.append(caution(`${W.JOB_INACTIVE_LEAD} ${j.name}. ${W.SCHEDULER_ACTION}`));
     if (j.lastStatus !== null && j.lastStatus !== 'succeeded') section.append(caution(`${W.JOB_FAILED_LEAD} ${j.name}. ${W.SCHEDULER_ACTION}`));

@@ -112,6 +112,7 @@ describe('seed.sh refuses a non-local database', () => {
     const res = runSeed(url);
     expect(res.status, `a non-local database was accepted:\n${res.out}`).toBe(2);
     expect(res.out, `it exited 2 but for a different reason:\n${res.out}`).toContain(REFUSAL);
+    expect(res.out).toContain('DATABASE_URL does not name a local database: ');
     expect(res.log, 'psql was reached after a refusal').toBe('');
   });
 
@@ -223,6 +224,7 @@ describe('seed.sh refuses a non-local database', () => {
     withScratch((root) => {
       const checkout = join(root, 'NO NAME', 'repo');
       cpSync(SEED, join(checkout, 'scripts', 'seed.sh'));
+      cpSync(join(REPO_ROOT, 'scripts', 'local_url_guard.sh'), join(checkout, 'scripts', 'local_url_guard.sh'));
       for (const dir of ['seed', 'local']) cpSync(join(REPO_ROOT, 'database', dir), join(checkout, 'database', dir), { recursive: true });
       place(root, 'bin/psql', '#!/bin/sh\ncat > /dev/null\n');
       chmodSync(join(root, 'bin', 'psql'), 0o755);

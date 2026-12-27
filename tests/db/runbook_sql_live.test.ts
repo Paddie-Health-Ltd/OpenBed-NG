@@ -194,6 +194,10 @@ export const EXCLUDED: readonly Excluded[] = [
   { anchor: '**4. The apply.** Only when 2 and 3 have both read as they must.', reason: 'a real migration apply', shapeIs: 'the PATH line, the apply, the unset', shape: exactly(APPLY) },
   { anchor: '**3. The before-reading.**', reason: 'hosted, over the network', shapeIs: 'the public read-back of https://openbed.ng, with no fingerprint', shape: exactly([PATH_LINE, 'bash scripts/readback_public_output.sh https://openbed.ng', 'unset DATABASE_URL']) },
   { anchor: '**5. The after-reading.**', reason: 'hosted, over the network', shapeIs: 'the public read-back of https://openbed.ng, with the fingerprint', shape: holds("bash scripts/readback_public_output.sh https://openbed.ng 'PASTE-THE-FINGERPRINT-HERE'") },
+  // 033's apply (R-2026-09-30-228 HA) writes its fences out in full too.
+  { anchor: '**Step 4: the apply.**', reason: 'a real migration apply', shapeIs: 'the PATH line, the apply, the unset', shape: exactly(APPLY) },
+  { anchor: '**Step 3: the public reading, before.**', reason: 'hosted, over the network', shapeIs: 'the public read-back of https://openbed.ng, with no fingerprint', shape: exactly([PATH_LINE, 'bash scripts/readback_public_output.sh https://openbed.ng', 'unset DATABASE_URL']) },
+  { anchor: '**Step 5: the public reading, after.**', reason: 'hosted, over the network', shapeIs: 'the public read-back of https://openbed.ng, with the fingerprint', shape: holds("bash scripts/readback_public_output.sh https://openbed.ng 'PASTE-THE-FINGERPRINT-HERE'") },
   { anchor: 'The reload. The first line waits silently', reason: 'NOTIFY: nothing to compile, and a live schema reload would race rpc_over_http_live', shapeIs: 'the pgrst reload notify', shape: holds("notify pgrst, 'reload schema'") },
   // W2 (R-2026-09-30-175 EY-4): the fire drill's two writes to cron.job, in docs/runbook-sensor.md. Run here
   // the restore would switch the LOCAL jobs back on, and every db test holds them paused.
@@ -226,7 +230,26 @@ function backupRoleLines(r: Run): string[] {
   return JSON.stringify(got) === JSON.stringify(want) ? [] : [`032's reading does not print what the runbook says it must.\n  printed:\n${got.join('\n')}\n  expected:\n${want.join('\n')}`];
 }
 
+/**
+ * 033's reading: the runbook's own eight lines against what it printed. Locally every job is paused and any
+ * test may have signed in, so `on` reads `off`, RUNNING reads INACTIVE and the last count may be any number;
+ * every name, schedule and word around them is held.
+ */
+function sessionJobLines(r: Run): string[] {
+  const text = readFileSync(join(REPO_ROOT, 'docs', 'runbook-supabase-project-creation.md'), 'utf8');
+  const want = /```\n(openbed_check_withdrawn_facility_accounts 37 [\s\S]*?)\n```/.exec(text)?.[1]?.split('\n') ?? [];
+  if (want.length !== 8) return [`the runbook's expected block for 033's reading was read as ${want.length} lines, not eight`];
+  const local = want.map((l) => l.replace(/ on$/, ' off').replace(/RUNNING$/, 'INACTIVE').replace(/: 0$/, ': n'));
+  const got = r.stdout.split('\n').map((l) => l.trim()).filter((l) => l !== '').map((l) => l.replace(/^(sign-ins .*: )\d+$/, '$1n'));
+  return JSON.stringify(got) === JSON.stringify(local) ? [] : [`033's reading does not print what the runbook says it must.\n  printed:\n${got.join('\n')}\n  expected, for a paused local stack:\n${local.join('\n')}`];
+}
+
 export const EXPECTATIONS: readonly Expectation[] = [
+  // 033's apply (R-2026-09-30-228 HA).
+  { anchor: '**Step 2: the dry run.**', shapeIs: 'the dry run', shape: exactly(DRY_RUN), check: pendingZero },
+  { anchor: '**Step 6: the second dry run.**', shapeIs: 'the dry run', shape: exactly(DRY_RUN), check: pendingZero },
+  { anchor: '**Step 7: who can execute what.**', shapeIs: 'the grants read-back', shape: exactly([PATH_LINE, 'bash scripts/readback_function_grants.sh', 'unset DATABASE_URL']), required: [/^PASS: /m] },
+  { anchor: '**Step 8: the new job, and what it has done.**', shapeIs: 'the reading of what 033 created', shape: holds('session_job_state', 'auth.sessions'), check: sessionJobLines },
   // 032's apply (R-2026-09-30-223 GV).
   { anchor: '**2. The dry run.** It changes nothing.', shapeIs: 'the dry run', shape: exactly(DRY_RUN), check: pendingZero },
   { anchor: '**6. The second dry run.**', shapeIs: 'the dry run', shape: exactly(DRY_RUN), check: pendingZero },

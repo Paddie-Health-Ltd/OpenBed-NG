@@ -140,6 +140,8 @@ describe('migration 030 round trip', () => {
       '031_facility_address.sql',
       // 032 (R-2026-09-30-221 GT) adds a role with SELECT on 030's two tables and touches no trigger.
       '032_backup_role.sql',
+      // 033 (R-2026-09-30-221 GT) touches no table of app and no trigger.
+      '033_session_limits.sql',
     ]);
     const s = await inTx(state);
     expect(s.newTriggers).toEqual(Object.fromEntries(Object.entries(NEW_TRIGGERS).map(([n, t]) => [n, NEW_DEF(n, t)])));

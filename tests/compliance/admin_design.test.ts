@@ -115,16 +115,17 @@ const facility = (id: string, over: Record<string, unknown> = {}): Record<string
 
 /**
  * THE SCHEDULER'S STATUS, healthy (R-2026-09-30-175 EY-3): the snapshot 30 seconds old on
- * the database's clock, and the five openbed_ jobs all switched on with a succeeded last run.
+ * the database's clock, and the six openbed_ jobs all switched on with a succeeded last run.
  * A default answer for operator_scheduler_status, so a fake that has no opinion about the
  * System status still answers it the way a healthy server does.
  */
-const JOB_NAMES = ['openbed_check_withdrawn_facility_accounts', 'openbed_erase_lapsed_ward_logins', 'openbed_prune_ended_auth_sessions', 'openbed_refresh_lga_rollup', 'openbed_regenerate_snapshot'];
+const JOB_NAMES = ['openbed_check_withdrawn_facility_accounts', 'openbed_end_overdue_auth_sessions', 'openbed_erase_lapsed_ward_logins', 'openbed_prune_ended_auth_sessions', 'openbed_refresh_lga_rollup', 'openbed_regenerate_snapshot'];
 const HEALTHY_STATUS = {
   server_now: SERVER_NOW,
   generated_at: '2026-09-24T11:59:30.000Z',
   last_snapshot_at: '2026-09-24T11:59:30.000Z',
   jobs: JOB_NAMES.map((name) => ({ name, active: true, schedule: '* * * * *', last_status: 'succeeded', last_start_time: '2026-09-24T11:59:00.000Z' })),
+  session_job_state: 'RUNNING',
 };
 
 const CONTACT = {
@@ -364,6 +365,8 @@ describe('every outcome is a Notice in the design system\'s tone, and every stat
     rows.push({ what: 'system status: a job whose last run failed', el: document.querySelector('section.system-status p.system-caution'), text: `${W.JOB_FAILED_LEAD} openbed_erase_lapsed_ward_logins. ${W.SCHEDULER_ACTION}`, tone: 'caution' });
     await statusPage(stat({ jobs: HEALTHY_STATUS.jobs.filter((j) => j.name !== 'openbed_regenerate_snapshot') }));
     rows.push({ what: 'system status: the snapshot job is missing', el: document.querySelector('section.system-status p.system-caution'), text: `${W.JOB_MISSING_LEAD} openbed_regenerate_snapshot. ${W.SCHEDULER_ACTION}`, tone: 'caution' });
+    await statusPage(stat({ session_job_state: 'STOPPED' }));
+    rows.push({ what: 'system status: the session job has stopped', el: document.querySelector('section.system-status p.system-caution'), text: `${W.JOB_STOPPED_LEAD} openbed_end_overdue_auth_sessions. ${W.SESSION_JOB_EFFECT} ${W.SCHEDULER_ACTION}`, tone: 'caution' });
     await statusPage(() => json(500, { message: 'unexpected call' }));
     rows.push({ what: 'system status: the load failed', el: document.querySelector('section.system-status p.status'), text: F.UNRECOGNISED, tone: 'caution' });
 
@@ -382,8 +385,9 @@ describe('every outcome is a Notice in the design system\'s tone, and every stat
     rows.push({ what: 'sign-in answered', el: await signIn(() => json(200, {})), text: W.REQUEST_ANSWERED, tone: 'info' });
     rows.push({ what: 'sign-in unreachable', el: await signIn(() => { throw new TypeError('down'); }), text: W.REQUEST_UNREACHABLE, tone: 'caution' });
 
-    // 27 until R-2026-09-30-175 EY-3, which adds the System status's five Notices and lines.
-    expect(rows.length).toBe(32);
+    // 27 until R-2026-09-30-175 EY-3, which adds the System status's five Notices and lines;
+    // 32 until R-2026-09-30-221 GT-B, which adds the stopped session job's line.
+    expect(rows.length).toBe(33);
     const out = toneViolations(rows);
     expect(out, out.join('\n')).toEqual([]);
   });

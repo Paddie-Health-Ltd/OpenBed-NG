@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { readFileSync, symlinkSync } from 'node:fs';
+import { existsSync, readFileSync, symlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import { withScratch, place, REPO_ROOT } from './_scratch.js';
 
@@ -44,9 +44,11 @@ interface Run {
   status: number;
   out: string;
   targetAfter: string;
+  /** What a hook wrote to $NEUTER_ROOT/hook-ran: its stdout goes to the harness's own log, which nobody sees. */
+  hookRan: string;
 }
 
-function harness(neuters: unknown[], opts: { names?: string[]; raw?: string; noVitest?: boolean } = {}): Run {
+function harness(neuters: unknown[], opts: { names?: string[]; raw?: string; noVitest?: boolean; env?: Record<string, string> } = {}): Run {
   return withScratch((root) => {
     if (!opts.noVitest) symlinkSync(join(REPO_ROOT, 'node_modules'), join(root, 'node_modules'));
     place(root, TARGET, TARGET_SRC);
@@ -59,13 +61,15 @@ function harness(neuters: unknown[], opts: { names?: string[]; raw?: string; noV
         encoding: 'utf8',
         stdio: ['ignore', 'pipe', 'pipe'],
         timeout: 120_000,
+        env: { ...process.env, ...opts.env },
       });
     } catch (e) {
       const err = e as { status?: number; stdout?: string; stderr?: string };
       status = err.status ?? -1;
       out = `${err.stdout ?? ''}${err.stderr ?? ''}`;
     }
-    return { status, out, targetAfter: readFileSync(join(root, TARGET), 'utf8') };
+    const ran = join(root, 'hook-ran');
+    return { status, out, targetAfter: readFileSync(join(root, TARGET), 'utf8'), hookRan: existsSync(ran) ? readFileSync(ran, 'utf8') : '' };
   });
 }
 
@@ -253,5 +257,55 @@ describe('neuter.sh — the harness that proves a test can fail', () => {
     expect(r.status, `an empty spec produced a verdict:\n${r.out}`).toBe(2);
     expect(r.out).toContain('the neuter spec holds no neuters.');
     expect(r.out).toContain('A harness run over no neuters certifies nothing.');
+  });
+});
+
+/**
+ * LOCAL ONLY (R-2026-09-30-228 HA). Until 2026-12-27 the harness took DATABASE_URL as given, so an
+ * APPLY hook could push a planted defect to hosted. Each plant's APPLY and PROBE write into the
+ * scratch tree when they run, so "nothing was planted" is read from what ran and not from the message.
+ */
+describe('neuter.sh refuses a database that is not local, before it plants anything (HA)', () => {
+  const pg = (rest: string): string => `postgres${'ql'}://${rest}`;
+  const LOCAL_ONLY = 'a neuter plants a deliberate defect, and it must never reach a non-local database.';
+  const HOOKED = {
+    name: 'L1', file: TARGET, replace: [refuseNothing], tests: ['tests/target.test.mjs'],
+    apply: 'echo "HOOK RAN host=${PGHOST-none} addr=${PGHOSTADDR-none} service=${PGSERVICE-none} url=$NEUTER_DB_URL" >> "$NEUTER_ROOT/hook-ran"',
+  };
+  const ref = 'abcdefghijklmnopqrst';
+
+  test.each([
+    ['a hosted pooler address', pg(`postgres.${ref}@aws-0-eu-west-1.pooler.supabase.com:5432/postgres`)],
+    ['a direct hosted address', pg(`postgres@db.${ref}.supabase.co:5432/postgres`)],
+    ['a local-looking name that is not local', pg('localhost.attacker.example.com:5432/postgres')],
+    ['a local-looking address that is not local', pg('127.0.0.1.example.net:5432/postgres')],
+    ['localhost in the user name, host remote', pg('localhost@db.example.com:5432/postgres')],
+  ])('plant — %s is refused, no hook runs and the target is untouched', (_label, url) => {
+    const r = harness([HOOKED], { env: { DATABASE_URL: url } });
+    expect(r.status, `a database that is not local was accepted:\n${r.out}`).toBe(2);
+    expect(r.out).toContain(LOCAL_ONLY);
+    expect(r.hookRan, 'a hook ran after the refusal').toBe('');
+    expect(r.out, 'a neuter was started after the refusal').not.toContain('== L1');
+    expect(r.out, 'the refusal printed the address').not.toContain(url.split('@').pop() as string);
+    expect(r.targetAfter).toBe(TARGET_SRC);
+  });
+
+  test.each([
+    ['a query naming another host', pg('127.0.0.1:24322/postgres?host=db.example.com'), 'carries a query string -- a host or hostaddr parameter there overrides the host this check reads'],
+    ['a host list', pg('127.0.0.1:24322,db.example.com:5432/postgres'), 'libpq falls through to the next host with the same password'],
+    ['a bare name', 'localhost', 'must begin with postgresql:// or postgres://'],
+  ])('plant — %s is refused, and no hook runs', (_label, url, message) => {
+    const r = harness([HOOKED], { env: { DATABASE_URL: url } });
+    expect(r.status, r.out).toBe(2);
+    expect(r.out).toContain(message);
+    expect(r.hookRan).toBe('');
+  });
+
+  test('real local address is accepted, and a hook sees none of the variables that would redirect it', () => {
+    const url = pg('postgres@127.0.0.1:24322/postgres');
+    const r = harness([HOOKED], { env: { DATABASE_URL: url, PGHOST: 'db.example.com', PGHOSTADDR: '192.0.2.1', PGSERVICE: 'other' } });
+    expect(r.status, `an ordinary local address was refused:\n${r.out}`).toBe(0);
+    expect(r.hookRan, 'the hook did not run, so the plants above prove nothing').toContain(`HOOK RAN host=none addr=none service=none url=${url}`);
+    expect(r.targetAfter).toBe(TARGET_SRC);
   });
 });

@@ -20,6 +20,11 @@
  *                     is LATER than the database's own clock by more than 5 seconds.
  *   job_absent     -- no pg_cron job named openbed_regenerate_snapshot.
  *   job_inactive   -- that job exists and is switched off.
+ *   background_job -- a second scheduled job is absent, switched off, or has not succeeded
+ *                     in its last three runs (033; R-2026-09-30-221 GT B, C). The database
+ *                     says which in one word; this module only asks whether it is RUNNING.
+ *                     The reason is generic ON PURPOSE: the body is public, so which job it
+ *                     is, and why, are in the operator's System status and not here.
  *   probe_failed   -- the probe did not produce a usable answer: an error, a timeout, a
  *                     refusal (401, 404 or any status but 200), an empty array, null,
  *                     something that is not JSON, a missing credential, or JSON of the
@@ -39,8 +44,8 @@
  * threshold, and snapshot_stale catches it. The last finished status is in the body for
  * whoever looks.
  *
- * THE BODY carries ages and ONE job name, nothing else. The other four jobs are the
- * operator's, not the public's. The keyword an uptime monitor checks is the string in
+ * THE BODY carries ages and ONE job name, nothing else. The other jobs are the
+ * operator's, not the public's: background_job says one of them needs looking at, no more. The keyword an uptime monitor checks is the string in
  * `health`: the SPA answers an unknown path with 200 and HTML, so a status check alone
  * reads green forever, and the keyword is what a fallback cannot fake.
  *
@@ -59,8 +64,11 @@ export const SNAPSHOT_JOB = 'openbed_regenerate_snapshot';
  * public.operator_scheduler_status(), R-2026-09-30-175 EY-2), so the two cannot be
  * pinned to two different shapes. Sorted, as the tests compare them.
  */
-export const TOP_KEYS: readonly string[] = ['generated_at', 'jobs', 'last_snapshot_at', 'server_now'];
+export const TOP_KEYS: readonly string[] = ['generated_at', 'jobs', 'last_snapshot_at', 'server_now', 'session_job_state'];
 export const JOB_KEYS: readonly string[] = ['active', 'last_start_time', 'last_status', 'name', 'schedule'];
+
+/** What session_job_state reads when nothing is wrong. Every other word is background_job. */
+export const SESSION_JOB_OK = 'RUNNING';
 
 /** How far ahead of server_now a generated_at may be before it stops reading as fresh. */
 export const FUTURE_TOLERANCE_MS = 5_000;
@@ -69,7 +77,7 @@ export const FUTURE_TOLERANCE_MS = 5_000;
 export const HEALTH_OK = 'openbed-ok';
 export const HEALTH_FAIL = 'openbed-fail';
 
-export type HealthReason = 'snapshot_stale' | 'job_absent' | 'job_inactive' | 'probe_failed';
+export type HealthReason = 'snapshot_stale' | 'job_absent' | 'job_inactive' | 'background_job' | 'probe_failed';
 
 /**
  * What the caller observed of the probe. Two shapes, so that "the probe answered" and
@@ -111,6 +119,7 @@ interface Status {
   readonly server_now: string;
   readonly generated_at: string | null;
   readonly jobs: readonly HealthJob[];
+  readonly session_job_state: string;
 }
 
 function isRecord(x: unknown): x is Record<string, unknown> {
@@ -122,13 +131,15 @@ function isRecord(x: unknown): x is Record<string, unknown> {
  * that is not exactly the shape scheduler_status() returns, including a missing or
  * unparseable server_now: without the database's clock there is no age, and an
  * unmeasurable age must not read as either fresh or stale, it reads as a failed probe.
+ * A missing session_job_state (a database still at 032) is the same: a watch that cannot be
+ * read must not read as fine.
  */
 function readStatus(body: unknown): Status | null {
   if (!isRecord(body)) return null;
-  const { server_now: serverNow, generated_at: generatedAt, jobs } = body;
+  const { server_now: serverNow, generated_at: generatedAt, jobs, session_job_state: sessionJobState } = body;
   if (typeof serverNow !== 'string' || Number.isNaN(Date.parse(serverNow))) return null;
   if (generatedAt !== null && typeof generatedAt !== 'string') return null;
-  if (!Array.isArray(jobs)) return null;
+  if (!Array.isArray(jobs) || typeof sessionJobState !== 'string') return null;
   const out: HealthJob[] = [];
   for (const j of jobs as unknown[]) {
     if (!isRecord(j) || typeof j.name !== 'string' || typeof j.active !== 'boolean') return null;
@@ -137,7 +148,7 @@ function readStatus(body: unknown): Status | null {
     if ((status !== null && typeof status !== 'string') || (started !== null && typeof started !== 'string')) return null;
     out.push({ name: j.name, active: j.active, last_status: status, last_start_time: started });
   }
-  return { server_now: serverNow, generated_at: generatedAt as string | null, jobs: out };
+  return { server_now: serverNow, generated_at: generatedAt as string | null, jobs: out, session_job_state: sessionJobState };
 }
 
 function decision(
@@ -184,6 +195,8 @@ export function decideHealth(probe: ProbeInput): HealthDecision {
   const job = status.jobs.find((j) => j.name === SNAPSHOT_JOB) ?? null;
   if (job === null) reasons.push('job_absent');
   else if (!job.active) reasons.push('job_inactive');
+
+  if (status.session_job_state !== SESSION_JOB_OK) reasons.push('background_job');
 
   return decision(reasons, { snapshot_age_s: ageSeconds, checked_at: status.server_now, job });
 }

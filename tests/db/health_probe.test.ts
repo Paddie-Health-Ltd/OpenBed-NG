@@ -40,7 +40,7 @@ import { JOB_KEYS, SNAPSHOT_JOB, TOP_KEYS, decideHealth, type ProbeInput } from 
  *     and returns no snapshot row. Prose does not hold that, so `pinViolations` does. The
  *     function's definition must be EXACTLY the one 027 writes (a body that only delegates,
  *     plpgsql, no arguments, jsonb, STABLE, a definer, an empty search_path); its result's
- *     keys must be exactly the four ruled ones, and each job's exactly the five ruled ones,
+ *     keys must be exactly the five ruled ones (033 added session_job_state on R-2026-09-30-221 GT B's order), and each job's exactly the five ruled ones,
  *     so no payload can ride out inside a nested key; and among the functions in app and
  *     public, health_probe must be the only entry the fixture lets service_role execute.
  *     Anything else reopens decision 3 afresh (the ruling's own words). Each plant runs in a
@@ -73,10 +73,25 @@ async function setJobActive(tx: TransactionSql, name: string, active: boolean): 
   await tx.unsafe('select cron.alter_job($1::bigint, active := $2)', [await jobId(tx, name), active] as never[]);
 }
 
-/** Owner-privileged setup: switch the snapshot job on and generate a snapshot. */
+/**
+ * The session job switched on with a run that succeeded, so its state reads RUNNING (033). Every
+ * openbed_ job is paused for the run, so without this every decision here would carry background_job.
+ */
+async function sessionJobRunning(tx: TransactionSql): Promise<void> {
+  const id = await jobId(tx, 'openbed_end_overdue_auth_sessions');
+  await setJobActive(tx, 'openbed_end_overdue_auth_sessions', true);
+  await tx.unsafe(
+    `insert into cron.job_run_details (jobid, runid, job_pid, database, username, command, status, return_message, start_time, end_time)
+     select $1::bigint, coalesce(max(runid), 0) + 1, 1, 'postgres', current_user, 'select 1', 'succeeded', '', now(), now() from cron.job_run_details`,
+    [id] as never[],
+  );
+}
+
+/** Owner-privileged setup: switch the snapshot job on, generate a snapshot, and leave the session job RUNNING. */
 async function freshSnapshot(tx: TransactionSql): Promise<void> {
   await setJobActive(tx, SNAPSHOT_JOB, true);
   await tx.unsafe('select app.regenerate_snapshot()');
+  await sessionJobRunning(tx);
 }
 
 /** A rolled-back read of health_probe as service_role, after `setup` as the owner. */
@@ -113,7 +128,7 @@ describe('health_probe read as service_role, fed to the decision', () => {
     await assertScheduledJobsPaused('the end of the health_probe transaction test: nothing may have committed');
   });
 
-  test('the probe names all five openbed_ jobs, and only openbed_ jobs', async () => {
+  test('the probe names all six openbed_ jobs, and only openbed_ jobs', async () => {
     const p = await asServiceRole(probe);
     const names = (p.jobs as { name: string }[]).map((j) => j.name);
     expect(names).toEqual([...SCHEDULED_JOBS]);
@@ -154,6 +169,7 @@ describe('what the probe reads', () => {
   test('an empty snapshot_current reads generated_at NULL, never a value, and the decision is 503 snapshot_stale', async () => {
     const p = await asServiceRole(probe, async (tx) => {
       await setJobActive(tx, SNAPSHOT_JOB, true);
+      await sessionJobRunning(tx);
       await tx.unsafe('delete from public.snapshot_current');
     });
     expect(p.generated_at).toBeNull();

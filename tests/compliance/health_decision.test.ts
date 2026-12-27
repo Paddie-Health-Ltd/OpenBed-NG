@@ -66,6 +66,7 @@ interface Body {
   generated_at: string | null;
   last_snapshot_at: string | null;
   jobs: Job[] | unknown;
+  session_job_state: unknown;
 }
 
 const job = (name: string, over: Partial<Job> = {}): Job => ({
@@ -76,7 +77,7 @@ const job = (name: string, over: Partial<Job> = {}): Job => ({
   ...over,
 });
 
-const OTHER_JOBS = ['openbed_refresh_lga_rollup', 'openbed_erase_lapsed_ward_logins', 'openbed_prune_ended_auth_sessions', 'openbed_check_withdrawn_facility_accounts'];
+const OTHER_JOBS = ['openbed_end_overdue_auth_sessions', 'openbed_refresh_lga_rollup', 'openbed_erase_lapsed_ward_logins', 'openbed_prune_ended_auth_sessions', 'openbed_check_withdrawn_facility_accounts'];
 
 function baselineBody(): Body {
   return {
@@ -84,6 +85,7 @@ function baselineBody(): Body {
     generated_at: ago(30),
     last_snapshot_at: ago(30),
     jobs: [job(SNAPSHOT_JOB), ...OTHER_JOBS.map((n) => job(n))],
+    session_job_state: 'RUNNING',
   };
 }
 const answered = (body: unknown, status = 200): ProbeInput => ({ outcome: 'answered', status, body });
@@ -137,6 +139,14 @@ const CASES_503: Case[] = [
     503,
     ['snapshot_stale', 'job_inactive'],
   ],
+  // 033 (R-2026-09-30-221 GT B, C): the database's word for the second watched job. Which word means what is
+  // tests/db/session_job_state.test.ts; here, anything but RUNNING is the ONE generic reason.
+  ['the background job has stopped', () => withBody((b) => { b.session_job_state = 'STOPPED'; }), 503, ['background_job']],
+  ['the background job is switched off', () => withBody((b) => { b.session_job_state = 'INACTIVE'; }), 503, ['background_job']],
+  ['the background job is absent', () => withBody((b) => { b.session_job_state = 'ABSENT'; }), 503, ['background_job']],
+  ['a state this module does not know', () => withBody((b) => { b.session_job_state = ''; }), 503, ['background_job']],
+  ['stale AND the background job stopped: both reasons, in a fixed order', () => withBody((b) => { b.generated_at = ago(BANNER_S + 1); b.session_job_state = 'STOPPED'; }), 503, ['snapshot_stale', 'background_job']],
+  ['no session_job_state at all: a watch that cannot be read is not fine', () => withBody((b) => { b.session_job_state = undefined; }), 503, ['probe_failed']],
   ['the probe answered 401', () => answered({ message: 'Invalid API key' }, 401), 503, ['probe_failed']],
   ['the probe answered 404 (the function does not exist)', () => answered({ code: 'PGRST202' }, 404), 503, ['probe_failed']],
   ['the probe answered 500', () => answered(null, 500), 503, ['probe_failed']],
@@ -172,7 +182,7 @@ describe('the health decision', () => {
   test('the two lists exercise both outcomes, so an always-200 or always-503 decision fails one of them', () => {
     expect(CASES_200.length).toBeGreaterThan(0);
     expect(CASES_503.length).toBeGreaterThan(0);
-    expect(new Set(CASES_503.flatMap((c) => c[3]))).toEqual(new Set(['snapshot_stale', 'job_absent', 'job_inactive', 'probe_failed']));
+    expect(new Set(CASES_503.flatMap((c) => c[3]))).toEqual(new Set(['snapshot_stale', 'job_absent', 'job_inactive', 'background_job', 'probe_failed']));
   });
 
   test('real baseline body carries the keyword, the age, the database\'s own clock and ONE job', () => {
@@ -184,7 +194,7 @@ describe('the health decision', () => {
   });
 
   test('the body\'s keys are exactly the ruled ones, and no other job is named', () => {
-    for (const probe of [baseline(), withBody((b) => { snapshotJob(b).active = false; }), answered(null, 401)]) {
+    for (const probe of [baseline(), withBody((b) => { snapshotJob(b).active = false; }), withBody((b) => { b.session_job_state = 'STOPPED'; }), answered(null, 401)]) {
       const text = JSON.stringify(decideHealth(probe).body);
       expect(Object.keys(JSON.parse(text)).sort()).toEqual(['checked_at', 'health', 'job', 'ok', 'reasons', 'snapshot_age_s']);
       for (const other of OTHER_JOBS) expect(text, `the public body names ${other}`).not.toContain(other);
