@@ -183,7 +183,7 @@ describe('scripts/deploy_worker.sh', () => {
     });
   });
 
-  // R-2026-10-03-FI FI-3. Wrangler sends usage telemetry unless refused (the same in 4.134.0 and 4.147.0). The wrapper refuses
+  // R-2026-10-03-FI FI-3. Wrangler sends usage telemetry unless refused (the same in 4.134.0, 4.147.0 and 4.176.0). The wrapper refuses
   // it for the upload, for data minimisation. THE CALLER'S ENVIRONMENT SAYS true, so a runner that already has it false cannot
   // pass vacuously. Only the upload runs wrangler here: the stamp step (`npm run stamp:worker`) runs none.
   test('plant — wrangler telemetry is switched off for the upload, whatever the caller exports', () => {

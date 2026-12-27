@@ -260,7 +260,7 @@ describe('deploy_pages.sh — the accident case, refused', () => {
     });
   });
 
-  // R-2026-10-03-FI FI-3. Wrangler sends usage telemetry unless refused (the same in 4.134.0 and 4.147.0, which
+  // R-2026-10-03-FI FI-3. Wrangler sends usage telemetry unless refused (the same in 4.134.0, 4.147.0 and 4.176.0, which
   // prints its notice once per version, so the bump showed it). The wrapper refuses it for every step it runs, for
   // data minimisation. THE CALLER'S ENVIRONMENT SAYS true, so a runner that already has it false cannot pass vacuously.
   // `npm run build` runs wrangler too (build:functions), so BOTH stubs record what they were given.

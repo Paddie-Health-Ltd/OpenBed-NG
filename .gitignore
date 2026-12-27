@@ -35,6 +35,8 @@ supabase/.temp/
 # reading above, "observed in the pinned wrangler 4.134.0", is dated and kept as it was;
 # it was NOT repeated on 4.147.0. Nothing here depends on it staying true: the glob
 # matches every `.dev.vars.*` whichever of them wrangler loads.
+# Restated 2026-12-27 (R-2026-09-30-222 GU): the pin is now wrangler 4.176.0. Again the
+# 4.134.0 reading was NOT repeated, for the same reason.
 .dev.vars
 .dev.vars.*
 !.dev.vars.example
