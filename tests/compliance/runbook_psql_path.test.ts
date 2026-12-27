@@ -93,8 +93,11 @@ import { bashFences, isGoverned, loadRunbooks, PSQL_SCRIPTS } from './_fences.js
  * 48 -> 55 on 2026-12-27 (R-2026-09-30-223 GV): "032's apply" writes its steps out in full instead of pointing at
  * 020's, so it adds seven blocks that need psql -- two dry runs, two public-output readings, the
  * apply, the grants read-back and the reading of the role -- each carrying step P's PATH line.
+ * 55 -> 62 on 2026-12-27 (R-2026-09-30-228 HA): "033's apply" writes its steps out in full, as 032's does: two dry runs,
+ * two public-output readings, the apply, the grants read-back and the reading of the new job, each
+ * carrying step P's PATH line.
  */
-const GOVERNED_TODAY = 55;
+const GOVERNED_TODAY = 62;
 
 /**
  * THE READER MOVED (R-2026-09-29-165, EO-1 a). RUNBOOKS, bashFences(), PSQL_SCRIPTS and

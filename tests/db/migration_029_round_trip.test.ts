@@ -238,6 +238,8 @@ describe('migration 029 round trip', () => {
       '031_facility_address.sql',
       // 032 (R-2026-09-30-221 GT) adds a role, its grants and a policy on 029's table; its down removes all three.
       '032_backup_role.sql',
+      // 033 (R-2026-09-30-221 GT) replaces the session pruning and the scheduler's status read; nothing of 029's.
+      '033_session_limits.sql',
     ]);
     for (const sig of Object.keys(FUNCTIONS)) expect(bodies026[sig], `${sig} is the same in both states`).not.toBe(bodies029[sig]);
     const s = await inTx(state);

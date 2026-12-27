@@ -103,6 +103,8 @@ export interface SchedulerStatus {
   readonly generatedAt: string | null;
   readonly lastSnapshotAt: string | null;
   readonly jobs: readonly SchedulerJob[];
+  /** 033: RUNNING, STOPPED, INACTIVE or ABSENT, in the database's own word. */
+  readonly sessionJobState: string;
 }
 
 const isObj = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
@@ -272,11 +274,11 @@ export function parseContact(x: unknown): ContactView | null {
  */
 export function parseSchedulerStatus(x: unknown): SchedulerStatus | null {
   if (!isObj(x)) return null;
-  const { server_now, generated_at, last_snapshot_at, jobs } = x;
+  const { server_now, generated_at, last_snapshot_at, jobs, session_job_state } = x;
   // A timestamp that is not one is unreadable (R-2026-09-30-176 EZ-2 c): the decision reads a
   // server_now it cannot parse as a failed probe, which this page would otherwise show as
   // nothing at all. A null is still a null: no snapshot yet, no heartbeat, no finished run.
-  if (!time(server_now) || !timeOrNull(generated_at) || !timeOrNull(last_snapshot_at) || !Array.isArray(jobs)) return null;
+  if (!time(server_now) || !timeOrNull(generated_at) || !timeOrNull(last_snapshot_at) || !Array.isArray(jobs) || !str(session_job_state)) return null;
   const out: SchedulerJob[] = [];
   for (const j of jobs as unknown[]) {
     if (!isObj(j)) return null;
@@ -284,5 +286,5 @@ export function parseSchedulerStatus(x: unknown): SchedulerStatus | null {
     if (!str(name) || !bool(active) || !str(schedule) || !strOrNull(last_status) || !timeOrNull(last_start_time)) return null;
     out.push({ name, active, schedule, lastStatus: last_status, lastStartTime: last_start_time });
   }
-  return { serverNow: server_now, generatedAt: generated_at, lastSnapshotAt: last_snapshot_at, jobs: out };
+  return { serverNow: server_now, generatedAt: generated_at, lastSnapshotAt: last_snapshot_at, jobs: out, sessionJobState: session_job_state };
 }

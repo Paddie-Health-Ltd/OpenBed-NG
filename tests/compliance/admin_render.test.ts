@@ -123,16 +123,17 @@ const REGISTER = {
 
 /**
  * THE SCHEDULER'S STATUS, healthy (R-2026-09-30-175 EY-3): the snapshot 30 seconds old on
- * the database's clock, and the five openbed_ jobs all switched on with a succeeded last run.
+ * the database's clock, and the six openbed_ jobs all switched on with a succeeded last run.
  * A default answer for operator_scheduler_status, so a fake that has no opinion about the
  * System status still answers it the way a healthy server does.
  */
-const JOB_NAMES = ['openbed_check_withdrawn_facility_accounts', 'openbed_erase_lapsed_ward_logins', 'openbed_prune_ended_auth_sessions', 'openbed_refresh_lga_rollup', 'openbed_regenerate_snapshot'];
+const JOB_NAMES = ['openbed_check_withdrawn_facility_accounts', 'openbed_end_overdue_auth_sessions', 'openbed_erase_lapsed_ward_logins', 'openbed_prune_ended_auth_sessions', 'openbed_refresh_lga_rollup', 'openbed_regenerate_snapshot'];
 const HEALTHY_STATUS = {
   server_now: SERVER_NOW,
   generated_at: '2026-09-24T11:59:30.000Z',
   last_snapshot_at: '2026-09-24T11:59:30.000Z',
   jobs: JOB_NAMES.map((name) => ({ name, active: true, schedule: '* * * * *', last_status: 'succeeded', last_start_time: '2026-09-24T11:59:00.000Z' })),
+  session_job_state: 'RUNNING',
 };
 
 const CONTACT = {

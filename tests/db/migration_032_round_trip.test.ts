@@ -20,7 +20,7 @@ import { withRole } from '../setup/db.js';
  * definition; every ACL in app, so a grant 032 changed for another role is seen; the ledger row.
  *
  * EVERY LEG RUNS INSIDE ONE ROLLED-BACK TRANSACTION: a role is created and dropped inside a
- * transaction like anything else. Every migration above 032 is reversed first (none today).
+ * transaction like anything else. Every migration above 032 is reversed first (033 today).
  */
 
 const MIG_DIR = join(import.meta.dirname, '..', '..', 'database', 'migrations');
@@ -72,7 +72,10 @@ const outcome = async (tx: TransactionSql, text: string): Promise<string> => {
 
 describe('migration 032 round trip', () => {
   test('the database starts in the 032 state: the role, twelve grants, two policies and its ledger row', async () => {
-    expect(LATER, 'the set of migrations above 032 changed: this file reverses them first, and its own state expectations must be re-read').toEqual([]);
+    expect(LATER, 'the set of migrations above 032 changed: this file reverses them first, and its own state expectations must be re-read').toEqual([
+      // 033 (R-2026-09-30-221 GT) grants the backup role nothing and adds no policy.
+      '033_session_limits.sql',
+    ]);
     const s = await inTx(state);
     expect(s.role?.rolcanlogin).toBe(false);
     expect(s.depends.filter((d) => d.startsWith('a ')).length, s.depends.join('\n')).toBe(12);

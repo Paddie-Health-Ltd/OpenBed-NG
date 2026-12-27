@@ -418,10 +418,17 @@ describe('sessions are deleted within 30 days of their end (DL-2 c; DM-1)', () =
   }
 
   test.each([
+    // RESTATED BY 033 (R-2026-09-30-221 GT 5): the end is not_after where set, otherwise the EARLIER of created_at
+    // + 24 h and last use + 8 h. 024 took the LATER of created_at + 24 h and the last use, so the second case here
+    // was KEPT until 033, eleven days past the notice's 30. The third and fifth are the 8-hour idle case, a fraction
+    // of a day either side of the 29-day threshold: the third is kept by 024's rule and by a rule with no idle limit.
     ['last used 30 days ago', 40, DUE, { sessions: 0, refresh_tokens: 0 }],
-    ['last used 28 days ago', 40, NOT_DUE, { sessions: 1, refresh_tokens: 1 }],
-    ['never refreshed, created 31 days ago (ended at created + 24 h, 30 days ago)', 31, null, { sessions: 0, refresh_tokens: 0 }],
-    ['never refreshed, created 29 days ago (ended 28 days ago)', 29, null, { sessions: 1, refresh_tokens: 1 }],
+    ['created 40 days ago and last used 28 days ago (ended at 24 h, 39 days ago)', 40, NOT_DUE, { sessions: 0, refresh_tokens: 0 }],
+    ['left idle: created 29.9 days ago, last used 29.5 (ended 8 h later, 29.17 days ago)', 29.9, 29.5, { sessions: 0, refresh_tokens: 0 }],
+    ['never refreshed, created 29.5 days ago (idle since then, ended 29.17 days ago)', 29.5, null, { sessions: 0, refresh_tokens: 0 }],
+    ['left idle: created 29.5 days ago, last used 29.2 (ended 8 h later, 28.87 days ago)', 29.5, 29.2, { sessions: 1, refresh_tokens: 1 }],
+    ['never refreshed, created 31 days ago (ended 30.67 days ago)', 31, null, { sessions: 0, refresh_tokens: 0 }],
+    ['never refreshed, created 29 days ago (ended 28.67 days ago)', 29, null, { sessions: 1, refresh_tokens: 1 }],
   ] as const)('a session %s', async (_name, created, used, want) => {
     const r = await asPostgres(async (tx) => {
       const sid = await plantSession(tx, created, used);
@@ -433,15 +440,30 @@ describe('sessions are deleted within 30 days of their end (DL-2 c; DM-1)', () =
     expect(r.after).toEqual(want);
   });
 
-  test('the result does not move with the TimeZone: a session last used 28.75 days ago is kept at UTC+14', async () => {
+  test.each([
+    ['ended early, 29.1 days ago, though its ages alone say 28.8', 29.2, 29.15, 29.1, { sessions: 0, refresh_tokens: 0 }],
+    ['ended 28 days ago, though its ages alone say 39', 40, 40, 28, { sessions: 1, refresh_tokens: 1 }],
+  ] as const)('not_after, where it is set, IS the end (033): a session %s', async (_name, created, used, ended, want) => {
+    const after = await asPostgres(async (tx) => {
+      const sid = await plantSession(tx, created, used);
+      const rows = await tx.unsafe(`update auth.sessions set not_after = now() - make_interval(secs => $2::float8 * 86400) where id = $1::uuid returning id`, [sid, ended] as never[]);
+      expect(rows.length, 'the plant did not land').toBe(1);
+      await tx.unsafe('select app.prune_ended_auth_sessions()');
+      return left(tx, sid);
+    });
+    expect(after).toEqual(want);
+  });
+
+  test('the result does not move with the TimeZone: a session last used 29.1 days ago, ended 28.77, is kept at UTC+14', async () => {
     // refreshed_at is timestamp WITHOUT time zone, written in UTC. Read bare under a
-    // TimeZone of +14 it would look 14 hours older -- 29.33 days -- and be deleted.
-    // Re-pointed to the 29-day threshold by DM-1 b; at 30 days it planted 29.75.
+    // TimeZone of +14 it would look 14 hours older -- an end 29.35 days ago -- and be deleted.
+    // Re-pointed to the 29-day threshold by DM-1 b, and to 033's end by R-2026-09-30-221 GT 5; it planted 28.75
+    // days against 024's rule.
     const r = await asPostgres(async (tx) => {
-      const sid = await plantSession(tx, 40, 28.75);
+      const sid = await plantSession(tx, 29.3, 29.1);
       await tx.unsafe(`set local timezone = 'Pacific/Kiritimati'`);
       const [bare] = await tx.unsafe<{ old: boolean }[]>(`
-        select greatest(created_at + interval '24 hours', coalesce(refreshed_at, updated_at, created_at)) < now() - interval '29 days' as old
+        select least(created_at + interval '24 hours', coalesce(refreshed_at, created_at) + interval '8 hours') < now() - interval '29 days' as old
           from auth.sessions where id = $1::uuid`, [sid] as never[]);
       await tx.unsafe('select app.prune_ended_auth_sessions()');
       return { bareWouldDelete: bare?.old, after: await left(tx, sid) };

@@ -1,7 +1,7 @@
 -- ============================================================
 -- pause_scheduled_jobs.sql -- LOCAL AND CI DATABASES ONLY. NEVER HOSTED.
 -- ============================================================
--- Pauses the pg_cron jobs migrations 017 and 024 schedule, and waits until none
+-- Pauses the pg_cron jobs migrations 017, 024 and 033 schedule, and waits until none
 -- has a run in flight. Ruling R-2026-09-16-11; 024's two retention jobs added by
 -- R-2026-09-26-136 DL-2 e.
 --
@@ -26,6 +26,9 @@
 --     run landing inside a test would delete rows the test planted, so they are
 --     paused with the rest; tests/db/retention_jobs.test.ts calls the functions
 --     itself, inside rolled-back transactions.
+--   - openbed_end_overdue_auth_sessions (033) writes auth.sessions every five minutes. A run
+--     landing inside a test would end a session the test had made old on purpose, and
+--     GoTrue would then refuse it for not_after and not for the limit under test.
 --
 -- WHERE IT RUNS, AND WHY THERE. scripts/seed.sh applies it after its local-only
 -- host check and before any seed file. seed.sh is the one script that
@@ -53,7 +56,7 @@
 
 DO $$
 DECLARE
-    v_jobs  text[] := ARRAY['openbed_check_withdrawn_facility_accounts', 'openbed_erase_lapsed_ward_logins', 'openbed_prune_ended_auth_sessions', 'openbed_refresh_lga_rollup', 'openbed_regenerate_snapshot'];
+    v_jobs  text[] := ARRAY['openbed_check_withdrawn_facility_accounts', 'openbed_end_overdue_auth_sessions', 'openbed_erase_lapsed_ward_logins', 'openbed_prune_ended_auth_sessions', 'openbed_refresh_lga_rollup', 'openbed_regenerate_snapshot'];
     v_state text;
     v_n     integer;
 BEGIN
@@ -78,7 +81,7 @@ END $$;
 
 DO $$
 DECLARE
-    v_jobs     text[] := ARRAY['openbed_check_withdrawn_facility_accounts', 'openbed_erase_lapsed_ward_logins', 'openbed_prune_ended_auth_sessions', 'openbed_refresh_lga_rollup', 'openbed_regenerate_snapshot'];
+    v_jobs     text[] := ARRAY['openbed_check_withdrawn_facility_accounts', 'openbed_end_overdue_auth_sessions', 'openbed_erase_lapsed_ward_logins', 'openbed_prune_ended_auth_sessions', 'openbed_refresh_lga_rollup', 'openbed_regenerate_snapshot'];
     v_settle   numeric := coalesce(nullif(current_setting('openbed.pause_settle_seconds', true), ''), '2')::numeric;
     v_deadline timestamptz := clock_timestamp()
                  + make_interval(secs => coalesce(nullif(current_setting('openbed.pause_deadline_seconds', true), ''), '30')::numeric);

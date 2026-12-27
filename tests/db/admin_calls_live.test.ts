@@ -229,7 +229,7 @@ describe('the admin app’s calls, live', () => {
   // THE TENTH CALL (R-2026-09-30-175 EY-3): the System status, through the page's own body and
   // parser, over real PostgREST with a real operator session. A key 027 renamed or dropped reds
   // here rather than showing every live status as unreadable; the keys are the shared list.
-  test("the page's own parser reads the live scheduler status: the shared keys, five openbed_ jobs, every one readable", async () => {
+  test("the page's own parser reads the live scheduler status: the shared keys, six openbed_ jobs, every one readable", async () => {
     const r = await call(RPC.schedulerStatus, schedulerStatusBody());
     expect(r.status, JSON.stringify(r.body)).toBe(200);
     const body = r.body as Record<string, unknown>;

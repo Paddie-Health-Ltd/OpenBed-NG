@@ -624,6 +624,11 @@ are each refused renewal, with distinct messages, and an hour-old session still
 renews. **That covers the local stack only. This checkbox is the hosted half and
 there is no test that can reach it.**
 
+*Added 2026-12-27 (R-2026-09-30-228 HA): these two dashboard settings exist only on the Pro plan.
+Migration 033 applies the same two limits from inside the database, every five minutes, so that
+they hold on the Free plan too (`tests/db/session_limits.test.ts`). While the plan is Pro, both
+are in force and this checkbox still stands.*
+
 ### The 25-hour nuance, because the memo does not state it
 
 **The bound governs RENEWAL, not the token already in the handset.** An access
@@ -826,6 +831,10 @@ curl -s -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
   They too run inside the database and make no outbound call, but in a clone the first
   two delete `auth` rows by age, so read a clone before 02:17 UTC or expect those rows
   gone.*
+  *Restated 2026-12-27 (R-2026-09-30-228 HA): from 033's apply there is also
+  `openbed_end_overdue_auth_sessions`, every five minutes. It too runs inside the database and
+  makes no outbound call; in a clone it ends old sign-ins (it sets `not_after`) and deletes
+  nothing.*
 - **A clone holds a copy of the Auth identities, so delete it once it has been read.**
 
 **Covered by tests: nothing** — same class as the region pin. Assertable via the
@@ -1020,11 +1029,14 @@ Restated 2026-09-14: until then this read `exactly 13 migration(s) pending.`, an
 migration 014 made that wrong.
 
 - **The hosted project today** holds 001 through 032 (see step 7), and the
-  repository ends at 032. Every file up to and including
+  repository ends at 033. Every file up to and including
   `032_backup_role.sql` must read `already applied`;
-  there must be no `WOULD APPLY` line; and the dry
+  there must be exactly one `WOULD APPLY` line, naming `033_session_limits.sql`; and the dry
   run must end
-  `0 migration(s) pending.` A migration added after this one is applied by the fences below, in the order step 5 gives them.
+  `1 migration(s) pending.` Apply it by the steps under "033's apply" below, which are written out in full.
+- **Restated 2026-12-27 (R-2026-09-30-228 HA), in the change that ADDS 033.** Until then
+  this expected no `WOULD APPLY` line and `0 migration(s) pending.`, which was right
+  from 032's hosted apply while the repository also ended at 032.
 - **Restated 2026-12-27 (R-2026-09-30-225 GX), in the change that records 032's
   hosted apply.** Until then this expected 001 through 031, exactly one `WOULD APPLY`
   line naming `032_backup_role.sql`, and `1 migration(s) pending.` The founder's dry run
@@ -1159,10 +1171,14 @@ migration 014 made that wrong.
   `3 migration(s) pending.` The founder's run printed exactly those three, in
   that order, and applied them. Left as it was, the expectation would now read
   wrong on a correct run, which is the failure this section is about.
-- **Any `WOULD APPLY` line AT ALL, or any count other than
-  `0 migration(s) pending.`: stop and report.** Another file pending means
+- **Any `WOULD APPLY` line OTHER than the one named above, or any count other than
+  `1 migration(s) pending.`: stop and report.** Another file pending means
   either a migration reached the repository after the list was last restated, or
   hosted is not where this document says it is.
+  - *Restated 2026-12-27 (R-2026-09-30-228 HA), in the change that adds 033. Until then
+    this bullet read "Any `WOULD APPLY` line AT ALL, or any count other than
+    `0 migration(s) pending.`", which was right from 032's hosted apply until this
+    change.*
   - *Restated 2026-12-27 (R-2026-09-30-225 GX), in the change that records 032's
     hosted apply. Until then this bullet read "Any `WOULD APPLY` line OTHER than the one
     named above, or any count other than `1 migration(s) pending.`", which was right from
@@ -1569,6 +1585,9 @@ lists 024's three jobs, `openbed_erase_lapsed_ward_logins`,
 `openbed_prune_ended_auth_sessions` and `openbed_check_withdrawn_facility_accounts`
 (the third by R-2026-09-27-137 DM-2), so a correct project then reads six lines here,
 not three. 024's jobs are read in "024's apply", fence B.*
+*Restated 2026-12-27 (R-2026-09-30-228 HA): from 033's apply it also lists
+`openbed_end_overdue_auth_sessions`, so a correct project then reads seven lines here. That
+job is read in "033's apply", step 8.*
 
 Then **wait at least five minutes**, so both jobs have had a tick, and read the
 runs. This block only reads.
@@ -3101,14 +3120,196 @@ the hosted ledger with that record, so an apply without its record fails that ni
 
 - [x] On 2026-12-27, 032 applied, by the founder, from a clean deploy checkout at `d5732cd3bbb2c122d918978a6acd0b61320c2d97` (#140's merge). Everything here is relayed by Cowork, who read the full log of both runs (R-2026-09-30-225 GX). **How it differed from the steps above:** Cowork wrote one script that runs these same commands and stops at the first unexpected result. It is not in this repository. It ran twice: "check" (steps 1 to 3, which change nothing), which Cowork read; then "apply" (steps 1 to 8). **So nobody read between steps 4 and 8: the script's own stops stood in for that.** **Step 2:** thirty-one `already applied` lines, one `WOULD APPLY` line naming `032_backup_role.sql`, and "1 migration(s) pending." **Step 3:** `RECORDED`, with beds.json `1/4:c32711760989`, facility_public `1:12660115781a`, lga_rollup `0:d41d8cd98f00` and newest event 86. **Step 4:** "Migrations complete (1 applied this run)."; the ledger row reads 2026-12-27 04:10:31 UTC. **Step 5:** `WAIT` once, because beds.json was older than the migration, then **`PASS`: all four ward rows compared, none `MOVED`. This was the first hosted use of the reading that allows for wards reporting.** No ward reported in between, so its `MOVED` case has still not been seen on hosted. **Step 6:** thirty-two `already applied` lines, no `WOULD APPLY` line, "0 migration(s) pending." **Step 7:** `PASS`, 38 functions, every line ok. **Step 8:** exactly the fourteen lines. **Cowork's own reading of hosted at 04:13 UTC:** 32 ledger rows, the last 032; the role has no login, is not a superuser, does not bypass row security, has a limit of 4 and the read-only default, and is a member of no role; it cannot select `app.facility_contact` and has no usage on schema `auth`; `app` holds exactly the two `openbed_backup_read` policies.
 
+### 033's apply — the session limits (R-2026-09-30-221 GT, R-2026-09-30-228 HA)
+
+**Not yet run.** The founder runs it after the pull request that adds 033 merges, **one step at
+a time, and Cowork reads each result before the next.** Every command is written out here.
+Claude Code runs nothing hosted.
+
+**What 033 changes** (its header says why). A new job, every five minutes, ends a sign-in 24
+hours after it began or 8 hours after its last use. Supabase Pro already refuses to renew those
+same sign-ins, so **no ward is signed out by this that Pro would have kept**, and wards can keep
+reporting throughout. It also corrects 024: a sign-in left idle is now deleted within 30 days of
+its real end. And the health check learns to notice if the new job stops.
+
+**The order matters.** The database first, then the new job's first run, then the two redeploys
+in step 9. A dashboard built from this change reads a key that only 033 provides: deployed
+before 033, `/api/health` would answer 503 `probe_failed` and the monitor would alert.
+
+Make no change in the admin app from ten minutes before step 3 until step 5 has passed.
+
+**Step 1: the deploy checkout, at the merged commit.** Set `DEPLOY_TREE` to its path first. It
+prints one commit id. **It must be the merge commit of the pull request that adds 033; anything
+else: stop.**
+
+```bash
+git -C "${DEPLOY_TREE:?set DEPLOY_TREE to the deploy checkout first}" fetch origin && git -C "$DEPLOY_TREE" checkout --detach origin/main
+cd "${DEPLOY_TREE:?set DEPLOY_TREE to the deploy checkout first}" && git rev-parse HEAD
+```
+
+**Step 2: the dry run.** It changes nothing. **It must read:** thirty-two `already applied`
+lines, one `WOULD APPLY` line naming `033_session_limits.sql`, and the count the list at the
+top of this step states. **Anything else: stop and report.**
+
+```bash
+export PATH="/opt/homebrew/opt/libpq/bin:$PATH"; read -rs DATABASE_URL && export DATABASE_URL
+```
+
+Paste the line above on its own, and give it its value at its prompt. Then paste:
+
+```bash
+export PATH="/opt/homebrew/opt/libpq/bin:$PATH"
+bash scripts/run_migrations.sh --dry-run
+unset DATABASE_URL
+```
+
+**Step 3: the public reading, before.** It changes nothing. **It must end `RECORDED:`.** Keep the
+whole output: step 5 needs the command it prints on its last lines. `WAIT:` means wait as long
+as it says and run this step again. **`STOP:` or `ERROR:`: do not apply; report.**
+
+```bash
+export PATH="/opt/homebrew/opt/libpq/bin:$PATH"; read -rs DATABASE_URL && export DATABASE_URL
+```
+
+Paste the line above on its own, and give it its value at its prompt. Then paste:
+
+```bash
+export PATH="/opt/homebrew/opt/libpq/bin:$PATH"
+bash scripts/readback_public_output.sh https://openbed.ng
+unset DATABASE_URL
+```
+
+**Step 4: the apply.** Only when steps 2 and 3 have both read as they must. It applies one file
+and must end by saying one was applied this run. **Any error: stop and report.** The file runs in
+one transaction, so an error leaves nothing half done. Write down the time.
+
+```bash
+export PATH="/opt/homebrew/opt/libpq/bin:$PATH"; read -rs DATABASE_URL && export DATABASE_URL
+```
+
+Paste the line above on its own, and give it its value at its prompt. Then paste:
+
+```bash
+export PATH="/opt/homebrew/opt/libpq/bin:$PATH"
+bash scripts/run_migrations.sh
+unset DATABASE_URL
+```
+
+**Step 5: the public reading, after.** Use the command that step 3 printed, with the fingerprint
+already in it, in place of the second line below.
+
+```bash
+export PATH="/opt/homebrew/opt/libpq/bin:$PATH"; read -rs DATABASE_URL && export DATABASE_URL
+```
+
+Paste the line above on its own, and give it its value at its prompt. Then paste:
+
+```bash
+export PATH="/opt/homebrew/opt/libpq/bin:$PATH"
+bash scripts/readback_public_output.sh https://openbed.ng 'PASTE-THE-FINGERPRINT-HERE'
+unset DATABASE_URL
+```
+
+- **`PASS:`** is what it must read. A `MOVED` line names a ward that reported in between;
+  record it with the run.
+- **`PASS (NO WARD COMPARED)` is NOT enough here** (R-2026-09-30-222 GU). **Send it to Cowork,
+  and run no further step until Cowork answers.**
+- **`WAIT:`** is not a verdict: wait as it says and run this step again.
+- **`STOP:`** Run nothing further, and paste the whole output back.
+
+**Step 6: the second dry run.** **It must read:** thirty-three `already applied` lines, 001
+through `033_session_limits.sql`, no `WOULD APPLY` line, and a last line saying nothing is
+pending. **Anything else: stop and report.**
+
+```bash
+export PATH="/opt/homebrew/opt/libpq/bin:$PATH"; read -rs DATABASE_URL && export DATABASE_URL
+```
+
+Paste the line above on its own, and give it its value at its prompt. Then paste:
+
+```bash
+export PATH="/opt/homebrew/opt/libpq/bin:$PATH"
+bash scripts/run_migrations.sh --dry-run
+unset DATABASE_URL
+```
+
+**Step 7: who can execute what.** **It must end `PASS:`.** One line is new:
+`app.end_overdue_auth_sessions() EXECUTE: none`. Every other line reads as after 032's apply.
+**Anything else: stop and report.**
+
+```bash
+export PATH="/opt/homebrew/opt/libpq/bin:$PATH"; read -rs DATABASE_URL && export DATABASE_URL
+```
+
+Paste the line above on its own, and give it its value at its prompt. Then paste:
+
+```bash
+export PATH="/opt/homebrew/opt/libpq/bin:$PATH"
+bash scripts/readback_function_grants.sh
+unset DATABASE_URL
+```
+
+**Step 8: the new job, and what it has done.** Run it **at least six minutes after step 4**, so
+the job has run once. It only reads, and prints no session and no account. **It must print these
+eight lines and no others:**
+
+```
+openbed_check_withdrawn_facility_accounts 37 2 * * * on
+openbed_end_overdue_auth_sessions */5 * * * * on
+openbed_erase_lapsed_ward_logins 17 2 * * * on
+openbed_prune_ended_auth_sessions 27 2 * * * on
+openbed_refresh_lga_rollup */5 * * * * on
+openbed_regenerate_snapshot * * * * * on
+session job: RUNNING
+sign-ins with no end set, or one past 24 hours: 0
+```
+
+```bash
+export PATH="/opt/homebrew/opt/libpq/bin:$PATH"; read -rs DATABASE_URL && export DATABASE_URL
+```
+
+Paste the line above on its own, and give it its value at its prompt. Then paste:
+
+```bash
+export PATH="/opt/homebrew/opt/libpq/bin:$PATH"
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -tAc "select jobname || ' ' || schedule || ' ' || case when active then 'on' else 'off' end from cron.job where starts_with(jobname, 'openbed_') order by 1"
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -tAc "select 'session job: ' || (app.scheduler_status() ->> 'session_job_state')"
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -tAc "select 'sign-ins with no end set, or one past 24 hours: ' || count(*) from auth.sessions where not_after is null or not_after > created_at + interval '24 hours'"
+unset DATABASE_URL
+```
+
+- **`session job: STOPPED`** means it has not yet run and succeeded. Wait five minutes and run
+  this step again. **`STOPPED` a second time: stop, report, and do not go on to step 9.**
+- **A last number other than 0** can be somebody who signed in since the job last ran. Wait five
+  minutes and run this step again. **Still not 0: stop and report.**
+
+**Step 9: the two redeploys, from the same checkout.** The public dashboard, by
+`docs/runbook-cloudflare-pages-beds-json.md`, and the admin app, by the section of this document
+that deploys it. Then open `openbed.ng/api/health`: **it must read 200 and `openbed-ok`.** And
+open System status in the admin app: **six jobs, all Running, and no caution line.**
+`background_job` in the health answer means the database says the new job is not running: the
+sensor runbook, section 2.
+
+**The down migration is not applied here on anyone's own authority.** It stops the limits. A
+sign-in already ended stays ended.
+
+**Afterwards, the same day:** the frozen boundary is recorded with `33`, in the pull request that
+records this apply. The nightly backup compares the hosted ledger with that record, so an apply
+without its record fails that night's backup.
+
 ### Expected output, including the one line that looks like a failure and is not
 
-**On the hosted project today** (001 through 032 applied, and so does the repository
-end), the dry run prints thirty-two `already applied` lines and:
+**On the hosted project today** (001 through 032 applied, and the repository ends at
+033), the dry run prints thirty-two `already applied` lines and:
 
 ```
-0 migration(s) pending.
+  WOULD APPLY     : 033_session_limits.sql   <- dry run
+1 migration(s) pending.
 ```
+
+*Restated 2026-12-27 (R-2026-09-30-228 HA), in the change that adds 033.* Until then this
+block showed thirty-two `already applied` lines, no WOULD APPLY line, and a count of
+zero -- right from 032's hosted apply while the repository ended at 032.
 
 *Restated 2026-12-27 (R-2026-09-30-225 GX), in the change that records 032's hosted
 apply.* Until then this block showed thirty-one `already applied` lines, one WOULD APPLY
@@ -3394,9 +3595,15 @@ Migrations complete (3 applied this run).   <- apply
 second is lower:
 
 ```
-32 migration(s) pending.          <- dry run
-Migrations complete (31 applied this run).   <- apply
+33 migration(s) pending.          <- dry run
+Migrations complete (32 applied this run).   <- apply
 ```
+
+*Restated 2026-12-27 (R-2026-09-30-228 HA), in the change that adds 033. This block
+read `32` and `31` -- right while the repository ended at 032. Observed on the local
+stack in this change: a fresh `supabase db reset` followed by the runner's dry run
+printed `33 migration(s) pending.`, and the apply printed `Migrations complete (32
+applied this run).`*
 
 *Restated 2026-12-27 (R-2026-09-30-223 GV), in the change that adds 032. This block
 read `31` and `30` -- right while the repository ended at 031. Observed on the local
@@ -3463,13 +3670,15 @@ so from that merge it named a count one lower than a correct virgin run prints. 
 not one of the hosted expectations the guard parses; it was found by reading the
 section for this restatement.*
 
-**Thirty-one is correct there. Nothing was skipped.** Migration 001 creates the `app`
+**Thirty-two is correct there. Nothing was skipped.** Migration 001 creates the `app`
 schema, the revoke wall and `app.schema_migrations` itself, so it cannot be
 recorded by a ledger that does not exist yet. The runner applies and ledgers it
 in a separate **bootstrap** step, and the apply loop then counts only what it
-applied itself -- 002 through 032, which is thirty-one. The dry run has no bootstrap
+applied itself -- 002 through 033, which is thirty-two. The dry run has no bootstrap
 branch: `is_applied` returns 0 while the ledger is absent, so it counts all
-thirty-two as pending. The two numbers are measuring different things.
+thirty-three as pending. The two numbers are measuring different things.
+*Restated 2026-12-27 (R-2026-09-30-228 HA), in the change that adds 033; until then this
+paragraph read thirty-one, 002 through 032, and thirty-two.*
 *Restated 2026-12-27 (R-2026-09-30-223 GV), in the change that adds 032; until then this
 paragraph read thirty, 002 through 031, and thirty-one.*
 *Restated 2026-10-08 (R-2026-09-30-214 GN), in the change that adds 031; until then this
@@ -3491,10 +3700,13 @@ this paragraph read twenty-two, 002 through 023, and twenty-three.*
 count:**
 
 Expect the ledger query to return one row per forward migration file APPLIED TO
-THAT PROJECT. **On hosted today that is `32`, with `0 migration(s) pending.` from the
-dry run.** On 2026-12-27 the founder's second dry run after 032's apply printed thirty-two
+THAT PROJECT. **On hosted today that is `32`, with `1 migration(s) pending.` from the
+dry run.** The one pending is 033, in the repository and not yet applied. On 2026-12-27 the founder's second dry run after 032's apply printed thirty-two
 `already applied` lines, 001 through 032, and no `WOULD APPLY` line, and Cowork read 32 rows in
 the ledger.
+*Restated 2026-12-27 (R-2026-09-30-228 HA), in the change that adds 033; until then it
+read `32` with `0 migration(s) pending.`, right from 032's hosted apply while the
+repository ended at 032.*
 *Restated 2026-12-27 (R-2026-09-30-225 GX), in the change that records 032's hosted
 apply; until then it read `31` with `1 migration(s) pending.`, 032 in the repository and
 not yet applied.*
