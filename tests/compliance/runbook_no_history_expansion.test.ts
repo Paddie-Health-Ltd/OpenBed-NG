@@ -134,6 +134,8 @@ describe('no shell block in docs/ holds a "!" (zsh history expansion)', () => {
     expect(fences, `fences read: ${fences}`).toBeGreaterThan(0);
     expect(withFences).toEqual([
       join(DOCS, 'runbook-admin-deploy.md'),
+      // R-2026-09-30-230 HC: the backup runbook holds shell fences, and none holds a "!".
+      join(DOCS, 'runbook-backup.md'),
       join(DOCS, 'runbook-cloudflare-pages-beds-json.md'),
       join(DOCS, 'runbook-cloudflare-worker-proxy.md'),
       join(DOCS, 'runbook-key-rotation.md'),

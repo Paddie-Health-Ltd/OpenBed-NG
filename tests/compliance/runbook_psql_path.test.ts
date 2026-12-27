@@ -96,8 +96,12 @@ import { bashFences, isGoverned, loadRunbooks, PSQL_SCRIPTS } from './_fences.js
  * 55 -> 62 on 2026-12-27 (R-2026-09-30-228 HA): "033's apply" writes its steps out in full, as 032's does: two dry runs,
  * two public-output readings, the apply, the grants read-back and the reading of the new job, each
  * carrying step P's PATH line.
+ * 62 -> 67 on 2026-12-27 (R-2026-09-30-230 HC): docs/runbook-backup.md joins RUNBOOKS and holds five blocks
+ * that need psql -- the restore's apply, load and comparison, the block that stops the backup role, and
+ * the size reading -- each carrying step P's PATH line. Two more of its blocks call only pg_restore or
+ * age-keygen and are not governed.
  */
-const GOVERNED_TODAY = 62;
+const GOVERNED_TODAY = 67;
 
 /**
  * THE READER MOVED (R-2026-09-29-165, EO-1 a). RUNBOOKS, bashFences(), PSQL_SCRIPTS and

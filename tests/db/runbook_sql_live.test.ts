@@ -203,6 +203,12 @@ export const EXCLUDED: readonly Excluded[] = [
   // the restore would switch the LOCAL jobs back on, and every db test holds them paused.
   { anchor: '**1. Pause the snapshot job.**', reason: 'writes cron.job: hosted only; run here it un-pauses the local jobs', shapeIs: 'the drill\'s pause: cron.alter_job with active := false', shape: holds('active := false') },
   { anchor: '**4. Restore the job.**', reason: 'writes cron.job: hosted only; run here it un-pauses the local jobs', shapeIs: 'the drill\'s restore: cron.alter_job with active := true', shape: holds('active := true') },
+  // PR 4 (R-2026-09-30-230 HC): docs/runbook-backup.md. Its restore needs an EMPTY second database and a copy, which this
+  // suite has neither of; the steps were run by hand, word for word, and the pull request says with what result.
+  { anchor: '**Step 5: a new project, and its tables.**', reason: 'a real migration apply, to a new project', shapeIs: 'the PATH line, the apply, the unset', shape: exactly(APPLY) },
+  { anchor: '**Step 6: load the copy.**', reason: 'loads a decrypted copy into an empty database', shapeIs: "the restore's load: one transaction, stopping at the first error", shape: holds('--single-transaction', 'ON_ERROR_STOP=1', 'truncate app.schema_migrations;') },
+  { anchor: '**Step 7: compare, and bring the migrations up to date.**', reason: 'reads the decrypted copy, and applies migrations', shapeIs: "the restore's two counts and the apply", shape: holds('--- in the copy', '--- in the new project', 'bash scripts/run_migrations.sh') },
+  { anchor: '**To stop the role at once,**', reason: 'writes a role: run here it would change what backup_role.test.ts reads', shapeIs: 'the nologin on openbed_backup', shape: holds('alter role openbed_backup nologin') },
   { anchor: '### The SQL this step used to carry was a no-op, and that is observed', reason: 'quoted history: running it would make superseded text a live constraint', shapeIs: 'the ```sql fence of the old tamper statements', shape: (f) => f.label === 'sql' && f.body.includes("set action = 'tampered'") },
 ];
 

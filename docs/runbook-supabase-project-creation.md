@@ -817,6 +817,10 @@ curl -s -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
     went, how long it took, and whether the restored `app.schema_migrations` and row
     counts matched. It gates the same moment as step 4b."
 
+*Added 2026-12-27 (R-2026-09-30-230 HC): there is also a nightly encrypted copy of eight tables, kept
+outside Supabase. It holds no sign-ins and no contacts. How to restore it, and what to do when one of its
+keys is lost or leaks, is in `docs/runbook-backup.md`.*
+
 **Restoring safely, as the drill established** (R-2026-09-25-115):
 - **Never restore in place.** The latest daily backup can predate the latest
   migration and the latest accounts. It did on 2026-09-25: it held no operator. Restore
