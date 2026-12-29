@@ -56,7 +56,8 @@ run as its own line, so the operator sees it there. The second watched job runs 
 minutes, so for it one or two failed runs in a row are not a reason and not a line; three are both.
 
 *Restated 2026-12-27 (R-2026-09-30-228 HA): until 033 there were four reasons, and `background_job`
-was not one. It appears on hosted once 033 is applied and the dashboard is redeployed.*
+was not one. 033 was applied on 2026-12-29 (R-2026-09-30-233 HF); the reason appears once the dashboard is
+redeployed after that.*
 
 The answer is cached at the edge for 30 seconds, both 200 and 503, so a change in the database
 shows on `/api/health` within about 30 seconds.
@@ -175,7 +176,7 @@ psql "$DATABASE_URL" -Atc "select jobname, active from cron.job where starts_wit
 unset DATABASE_URL
 ```
 
-Six rows are expected on hosted from 033's apply, and five before it. `t` is switched on and `f` is switched off.
+Six rows are expected on hosted, since 033's apply on 2026-12-29. `t` is switched on and `f` is switched off.
 
 **What to tell wards, and when.** While the snapshot is stale the public page already says so, so
 visitors are not misled. Wards keep reporting as normal: the server stores each report it accepts, and the
