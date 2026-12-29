@@ -117,8 +117,10 @@ describe('a shell block that reads a value is pasted alone (DZ-3 c)', () => {
     // of its seven steps that reach the database. In the Supabase runbook, so the set of documents is unchanged.
     // 61 -> 68 on 2026-12-27 (R-2026-09-30-228 HA): "033's apply" writes its steps out in full, one connection block for each of its
     // seven steps that reach the database. In the Supabase runbook, so the set of documents is unchanged.
-    expect(reading.length, `connection blocks read: ${reading.length}`).toBe(68);
-    expect(new Set(reading.map((f) => f.doc))).toEqual(new Set([RUNBOOK, join(DOCS, 'runbook-cloudflare-pages-beds-json.md'), join(DOCS, 'runbook-sensor.md')]));
+    // 68 -> 74 on 2026-12-27 (R-2026-09-30-230 HC): docs/runbook-backup.md joins, with one connection block before each of its
+    // five psql blocks and one that reads the private key as it is typed back from paper. The set of documents gains it.
+    expect(reading.length, `connection blocks read: ${reading.length}`).toBe(74);
+    expect(new Set(reading.map((f) => f.doc))).toEqual(new Set([RUNBOOK, join(DOCS, 'runbook-cloudflare-pages-beds-json.md'), join(DOCS, 'runbook-sensor.md'), join(DOCS, 'runbook-backup.md')]));
     expect(inScratch({ 'runbook-x.md': '```bash\necho no reads\n```\n' }).join('\n')).toContain('no shell fence under docs/ reads a value');
   });
 

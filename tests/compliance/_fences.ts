@@ -113,6 +113,9 @@ export const RUNBOOKS: readonly string[] = [
   // W2 (R-2026-09-30-175 EY-4): the sensor runbook. Its psql blocks are the probe read, the
   // jobs read, the drill's pause and restore, and the restore read-back.
   join('docs', 'runbook-sensor.md'),
+  // PR 4 (R-2026-09-30-230 HC): the backup runbook. Its psql blocks are the restore's apply, load and
+  // comparison, the block that stops the backup role, and the size reading.
+  join('docs', 'runbook-backup.md'),
 ];
 
 /** The named docs under `root`, read, in the order given. */
