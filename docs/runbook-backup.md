@@ -1,7 +1,10 @@
 # Runbook — the off-site backup: restoring it, and keeping it safe
 
-**Written 2026-12-27 (R-2026-09-30-227 GZ, R-2026-09-30-230 HC). No part has been run on hosted.**
+**Written 2026-12-27 (R-2026-09-30-227 GZ, R-2026-09-30-230 HC). Section 1, steps 1 to 7, was run for
+real on 2027-01-01, as the first restore drill, and passed (section 6). Steps 8 to 13 of section 1, and
+sections 2 to 4, have never been run.**
 The commands of section 1, steps 2 to 7, were run word for word on a local database on 2026-12-27.
+*Restated 2027-01-01 (R-2026-09-30-237 HJ): until then this read "No part has been run on hosted."*
 Each section says when it has been used for real.
 
 Every night a private repository, `openbed-backups`, copies eight tables, checks the copy, encrypts
@@ -149,7 +152,9 @@ It must print `LOADED`.
 **Step 7: compare, and bring the migrations up to date.** The first command counts the rows in the
 copy; the second counts them in the new project. **The two lists of eight must be the same.** The
 third applies any migration that is newer than the copy; often it says there is none. The last
-three lines rebuild the area totals and the public snapshot, and count the public facilities.
+three lines rebuild the area totals and the public snapshot, and count the public facilities. In a new
+project the session job can read `STOPPED` until its first run, up to five minutes; if it still reads
+`STOPPED` after ten, stop and report.
 
 ```bash
 export PATH="/opt/homebrew/opt/libpq/bin:$PATH"; read -rs DATABASE_URL && export DATABASE_URL
@@ -370,7 +375,9 @@ temporary project, and delete the project.
 
 **The reminder is a second check in Healthchecks,** named "OpenBed restore drill": period 92 days,
 grace 7 days. **It is pinged only when a drill passes,** by its "Ping now" button, so a drill that is
-forgotten and one that fails both send an email. *Not made yet: a founder step.*
+forgotten and one that fails both send an email. **The next drill is due by 2027-04-03.**
+*Restated 2027-01-01 (R-2026-09-30-237 HJ): until then this ended "Not made yet: a founder step." The founder reports
+that the check exists, and pinged it on 2027-01-01. Cowork has not seen that page.*
 
 **A drill passes when** step 2's two values match, step 4 prints its eleven lines, step 6 prints
 `LOADED`, and step 7's two lists are the same. **A drill that fails:** do not ping. Tell Cowork the
@@ -381,21 +388,66 @@ work.
 
 | Date | Copy made on | Key used | Result | Read by |
 |---|---|---|---|---|
-| | | | | |
+| 2027-01-01 | 2026-12-31 | USB stick | passed | Cowork |
+
+**The first drill, 2027-01-01** (relayed by Cowork, R-2026-09-30-237 HJ).
+- **The copy:** the scheduled run 52896279985, started 2026-12-31 03:46:22 UTC; 14,296 bytes, downloaded from
+  `verified/` by the founder. Its SHA-1 was the one Backblaze shows. The paper copy of the key was not used.
+- **The project:** new and empty, `eu-west-1`, Postgres 17.12 (hosted is 17.6), with pg_restore 18 on the Mac. 32
+  migrations were applied after the bootstrap, from a clean deploy checkout at `83921737`.
+- **The result:** step 4 gave its eleven lines and step 6 printed `LOADED`. Step 7's two lists were the same:
+  audit_log 116, facility 2, facility_agreement 1, facility_ops 2, facility_reporting_approval 1,
+  schema_migrations 33, ward_status 11, ward_status_event 89. Then 0 migrations applied, and 1 public facility. It
+  took about 11 minutes, 03:31 to 03:42 UTC, the founder's typing included.
+- **Cowork's own reading of both projects, read-only, 03:44 UTC:** all eight tables identical to hosted by a digest
+  over every row, not by count alone; the three sequences at the same values; the public ward rows (category, beds,
+  time) identical. Hosted had not changed since the copy was made. The practice project held no sign-in, no facility
+  contact and no ward account, as designed.
+- **The jobs there:** six, all active. `session_job_state` read `STOPPED` at 03:44:54 UTC, before the job's first run.
+  The job ran at 03:45:00 and the state read `RUNNING` at 03:45:04.
+- **Afterwards:** the practice project was deleted; at 04:17 UTC Cowork read the list of projects, and only the live
+  one was there. The script deleted the opened copy, and the founder deleted the downloaded encrypted one.
+
+**How it differed from section 1, on Cowork's word:**
+- One script of Cowork's ran the commands of steps 2 to 7 and stopped at the first unexpected result. It is not in
+  this repository. Cowork had rehearsed it on local databases, with made-up rows.
+- It asked for the connection string first, and refused the live project and any project that was not empty.
+- The size was compared with the nightly job's log, not with Backblaze's page.
+- The exposed schemas (section 2 of `docs/runbook-supabase-project-creation.md`) were left as Supabase sets them for a
+  new project. They were not read.
+
+**Steps 8 to 13 have still never been run.**
 
 ## 7. Moving Supabase from Pro to Free
 
 **Not before every box here is ticked, and Cowork has said so.**
 
-- [ ] The founder's paperwork register, row 15, is approved
+- [x] The founder's paperwork register, row 15, is approved
+  - Ticked 2027-01-01 (R-2026-09-30-237 HJ): approved, on the founder's word, before the first real backup of 2026-12-27.
 - [ ] Seven scheduled nightly copies in a row, each verified. One failure starts again
-- [ ] One copy restored into a temporary project, and the two lists the same (section 1)
-- [ ] A run made to fail on purpose reached the founder by email
-- [ ] The session limits are proved on hosted (033): a sign-in is given its 24-hour end, and an idle one ends
+  - **5 of 7 on 2027-01-01,** each read by Cowork (R-2026-09-30-236 HI, R-2026-09-30-237 HJ):
+    1. run 52219321441, 2026-12-28 03:46:34 UTC
+    2. run 52444654840, 2026-12-29 03:55:07 UTC
+    3. run 52673643830, 2026-12-30 03:46:25 UTC, 33 ledger rows, 14,010 bytes
+    4. run 52896279985, 2026-12-31 03:46:22 UTC, 14,296 bytes
+    5. run 53084219388, 2027-01-01 03:46:46 UTC, 14,296 bytes
+  - Runs started by hand are not counted.
+- [x] One copy restored into a temporary project, and the two lists the same (section 1)
+  - Ticked 2027-01-01 (R-2026-09-30-237 HJ): the first drill, recorded in section 6. The two lists were the same, and Cowork's
+    digest over every row of all eight tables matched hosted.
+- [x] A run made to fail on purpose reached the founder by email
+  - Ticked 2027-01-01 (R-2026-09-30-236 HI): run 52084503196, 2026-12-27 08:56:09 UTC, reported fail, and Healthchecks emailed the
+    founder (R-2026-09-30-228 HA).
+- [x] The session limits are proved on hosted (033): a sign-in is given its 24-hour end, and an idle one ends
+  - Ticked 2027-01-01 (R-2026-09-30-236 HI): the record is the last box of "033's apply" in
+    `docs/runbook-supabase-project-creation.md`. Supabase Pro's own two limits were still on, so **step 4 below
+    stands: prove it again after the move to Free, when 033 works alone.**
 - [ ] Data transfer is well under 5 GB a month
 - [ ] The uptime monitor still reaches the database, so the project never looks idle
 - [ ] The privacy notice no longer says that service logs are kept for 7 days. Free keeps 1 day
-- [ ] The restore drill's check exists in Healthchecks (section 6)
+- [x] The restore drill's check exists in Healthchecks (section 6)
+  - Ticked 2027-01-01 (R-2026-09-30-237 HJ), on the founder's report: 92 days with 7 days' grace, pinged on 2027-01-01. Cowork has
+    not seen that page.
 - [ ] **The founder holds their own current list of every facility's contacts and every ward's sign-in address,
       kept outside Supabase,** and has said where it will be kept up to date from now on. The copy holds
       neither, and Free has no backup of its own, so without this list they would be lost with the database

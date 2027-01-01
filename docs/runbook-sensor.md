@@ -56,8 +56,9 @@ run as its own line, so the operator sees it there. The second watched job runs 
 minutes, so for it one or two failed runs in a row are not a reason and not a line; three are both.
 
 *Restated 2026-12-27 (R-2026-09-30-228 HA): until 033 there were four reasons, and `background_job`
-was not one. 033 was applied on 2026-12-29 (R-2026-09-30-233 HF); the reason appears once the dashboard is
-redeployed after that.*
+was not one. 033 was applied on 2026-12-29 (R-2026-09-30-233 HF), and the dashboard was redeployed the same
+day, so `background_job` is live.* *Restated 2027-01-01 (R-2026-09-30-236 HI): until then this said the reason
+"appears once the dashboard is redeployed after that".*
 
 The answer is cached at the edge for 30 seconds, both 200 and 503, so a change in the database
 shows on `/api/health` within about 30 seconds.
@@ -140,9 +141,10 @@ that matches.
   switch nothing on by hand: the restore fence in section 3 is for the snapshot job only.
 - **`probe_failed`.** First whether Supabase is up (its status page and the dashboard), then whether the
   Pages Function holds its `service_role` key: a rotated or removed key reads here, because the probe
-  is refused. Do not paste the key anywhere. A dashboard
-  deployed before 033 was applied reads this too. Redeploy from the runbook that deploys Pages if the key was
-  changed.
+  is refused. Do not paste the key anywhere. Redeploy from the runbook that deploys Pages if the key was
+  changed. *Restated 2027-01-01 (R-2026-09-30-236 HI): until then this also said* "A dashboard deployed before 033 was
+  applied reads this too." *The dashboard was redeployed after 033 on 2026-12-29, and the one built before 033
+  had read 200 with 033 applied.*
 
 **The probe, read as `service_role`.** This is exactly what the Function reads. It prints `SET`,
 then one line of JSON: `server_now`, `generated_at`, `last_snapshot_at`, the jobs and `session_job_state`
@@ -274,10 +276,11 @@ unset DATABASE_URL
 
 It must print `(1 row)`. Then step 5, whatever it printed.
 
-**5. The restore read-back, in its own fence.** The jobs read must show FIVE rows, all `t`.
+**5. The restore read-back, in its own fence.** The jobs read must show SIX rows, all `t`.
 **Anything else: STOP.** A `f` means a job is still switched off; do not go on to the next step, and do
 not treat the drill as finished. Run the restore fence again, then this one, and report if it will not read
-five `t`.
+six `t`. *Restated 2027-01-01 (R-2026-09-30-236 HI): until then this step and step 7 said five. 033 added the sixth job on
+2026-12-29, so a correct drill would have been told to stop.*
 
 ```bash
 export PATH="/opt/homebrew/opt/libpq/bin:$PATH"; read -rs DATABASE_URL && export DATABASE_URL
@@ -301,7 +304,7 @@ seconds. The monitor reads green within its next 5-minute check.
   first body that carried each);
 - when the first alert arrived, on the email and on the phone;
 - when it was restored;
-- what the restore read-back showed (five rows, all `t`);
+- what the restore read-back showed (six rows, all `t`);
 - when the monitor read green again.
 
 *Restated 2026-10-04 (R-2026-09-30-186 FJ-3 b): until then the second bullet read* "**when `job_inactive` first
